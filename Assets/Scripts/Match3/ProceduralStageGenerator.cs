@@ -66,6 +66,7 @@ public static class ProceduralStageGenerator
 
         stage.spawnLocksOnRefill = depth >= config.locksOnRefillUnlockDepth;
         stage.lockSpawnChance = stage.spawnLocksOnRefill ? config.lockSpawnChance.Lerp(t) : 0f;
+        stage.lockSpawnOptions = config.lockSpawnOptions; // same pool as initial placements - see Board.ApplyStageRules
 
         bool frozenUnlocked = depth >= config.frozenTilesUnlockDepth;
         stage.frozenTileSpawnMode = frozenUnlocked
@@ -139,7 +140,8 @@ public static class ProceduralStageGenerator
                 position = pos,
                 layers = option.layers,
                 behavior = option.behavior,
-                movesPerLayer = option.movesPerLayer
+                movesPerLayer = option.movesPerLayer,
+                gravity = option.gravity
             });
         }
 
@@ -147,37 +149,75 @@ public static class ProceduralStageGenerator
     }
 
     /// <summary>
-    /// Picks a weighted ShapeTemplate from config, fits it to (boardWidth, boardHeight), and
-    /// validates it before returning - retrying with a different template on failure, then
-    /// falling back to null (full rectangle) if nothing validates. Uses its own RNG stream so
-    /// tweaking shape odds doesn't reshuffle goal/lock/frozen-tile rolls for the same stage.
+    /// Normal stages are always a full rectangle now - special layouts are only used by "special
+    /// layout" map nodes, which pick from StageGenerationConfig.shapeTemplates (see MapGenerator)
+    /// and come through FitShape below.
     ///
-    /// Add to StageGenerationConfig: `public int shapesUnlockDepth;` and
-    /// `public ShapeTemplate[] shapeTemplates;` for this to have anything to draw from - depth
-    /// below shapesUnlockDepth, or an empty pool, both mean "no shape" (full rectangle), same
-    /// as every other gated feature in this generator (frozen tiles, locks-on-refill, etc).
+    /// Fits a hand-made layout to (boardWidth, boardHeight) - centred, cropped or padded with holes -
+    /// and validates it (no all-hole column, no pocket under 3 cells). Returns null (= full
+    /// rectangle) if the layout is empty, already a full rectangle, or invalid at this board size.
     /// </summary>
-    public static BoardShapeData GenerateShape(int depth, int runSeed, StageGenerationConfig config, int boardWidth, int boardHeight)
+    public static BoardShapeData FitShape(BoardShapeData shape, int boardWidth, int boardHeight)
     {
-        if (depth < config.shapesUnlockDepth || config.shapeTemplates == null || config.shapeTemplates.Length == 0)
-            return null;
+        if (shape == null || shape.IsEmpty || boardWidth <= 0 || boardHeight <= 0) return null;
 
-        var rng = RunRandom.ForDepth(runSeed, depth, stream: 2);
-        const int maxAttempts = 10;
-
-        for (int attempt = 0; attempt < maxAttempts; attempt++)
+        var fitted = FitMaskToSize(shape.ToMask2D(), boardWidth, boardHeight);
+        if (!IsValidShape(fitted, boardWidth, boardHeight))
         {
-            var template = WeightedPool.Pick(config.shapeTemplates, s => s.weight, rng);
-            if (template?.shape == null || template.shape.IsEmpty) continue;
-
-            var fitted = FitMaskToSize(template.shape.ToMask2D(), boardWidth, boardHeight);
-            if (IsValidShape(fitted, boardWidth, boardHeight))
-                return BoardShapeData.FromMask2D(fitted);
+            Debug.LogWarning($"[ProceduralStageGenerator] Layout {shape.width}x{shape.height} isn't valid on a " +
+                             $"{boardWidth}x{boardHeight} board - using a full rectangle instead.");
+            return null;
         }
 
-        Debug.LogWarning($"[ProceduralStageGenerator] No shape template produced a valid layout " +
-                          $"after {maxAttempts} attempts at depth {depth} - falling back to a full rectangle.");
-        return null;
+        var result = BoardShapeData.FromMask2D(fitted);
+        return IsFullRectangle(result) ? null : result;
+    }
+
+    /// <summary>
+    /// A smaller board (e.g. 6x8) placed in the middle of the full grid. `template` is a layout
+    /// drawn at that size (null = a plain full rectangle of it); it's validated at its own size,
+    /// then centred in the grid. Everything outside it is off the board (see BoardShapeData.playArea*).
+    /// Never returns null - an invalid template falls back to the plain smaller rectangle.
+    /// </summary>
+    public static BoardShapeData FitCompactShape(BoardShapeData template, int areaWidth, int areaHeight,
+        int boardWidth, int boardHeight)
+    {
+        areaWidth = Mathf.Clamp(areaWidth, 3, boardWidth);
+        areaHeight = Mathf.Clamp(areaHeight, 3, boardHeight);
+
+        bool[,] area = null;
+        if (template != null && !template.IsEmpty)
+        {
+            area = FitMaskToSize(template.ToMask2D(), areaWidth, areaHeight);
+            if (!IsValidShape(area, areaWidth, areaHeight))
+            {
+                Debug.LogWarning($"[ProceduralStageGenerator] {areaWidth}x{areaHeight} layout isn't valid - using a plain {areaWidth}x{areaHeight} board.");
+                area = null;
+            }
+        }
+        if (area == null)
+        {
+            area = new bool[areaWidth, areaHeight];
+            for (int x = 0; x < areaWidth; x++)
+                for (int y = 0; y < areaHeight; y++)
+                    area[x, y] = true;
+        }
+
+        var result = BoardShapeData.FromMask2D(FitMaskToSize(area, boardWidth, boardHeight));
+        result.playAreaX = (boardWidth - areaWidth) / 2;   // same centring FitMaskToSize uses
+        result.playAreaY = (boardHeight - areaHeight) / 2;
+        result.playAreaW = areaWidth;
+        result.playAreaH = areaHeight;
+        return result;
+    }
+
+    /// <summary>True when every cell of the layout is playable (it has no holes).</summary>
+    public static bool IsFullRectangle(BoardShapeData shape)
+    {
+        if (shape == null || shape.IsEmpty) return true;
+        foreach (bool cell in shape.mask)
+            if (!cell) return false;
+        return true;
     }
 
     /// <summary>Centers a template's mask within (targetWidth, targetHeight), cropping if the

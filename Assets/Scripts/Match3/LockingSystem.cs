@@ -14,22 +14,29 @@ using UnityEngine;
 /// for authoring and copies them in once at construction; ApplyStageRules now writes here
 /// instead of to Board's own fields.
 ///
-/// NOTE: SpawnLocksOnRefill is carried over for parity with the original field, but - same as
-/// in the pre-refactor code - ShouldSpawnFrozenTileOnRefill doesn't actually check it, only
-/// FrozenTileSpawnMode gates refill spawning. That looks like a pre-existing gap rather than
-/// something introduced here; flagging it in case it wasn't intentional.
+/// Refill spawning is gated by FrozenTileSpawnMode plus LockSpawnChance only. (The stage-level
+/// spawnLocksOnRefill flag is consumed by ProceduralStageGenerator, which zeroes the chance when
+/// it's off - it was never read here, so the dead copy on this class has been removed.)
 /// </summary>
 public class LockingSystem
 {
     private readonly GridModel grid;
 
     public bool DestroySymbolWhenUnlocked { get; set; } = true;
-    public bool LockedTilesFallWithGravity { get; set; } = false;
+    private bool lockedTilesFallWithGravity;
+    public bool LockedTilesFallWithGravity
+    {
+        get => lockedTilesFallWithGravity;
+        set { lockedTilesFallWithGravity = value; CurrentBoardDefaultLocksFall = value; }
+    }
+
+    /// <summary>Mirror of the active board's LockedTilesFallWithGravity, so a Symbol can resolve
+    /// LockGravity.BoardDefault for its frame visual without a Board reference.</summary>
+    public static bool CurrentBoardDefaultLocksFall { get; private set; }
     public bool AllowSwappingLockedTiles { get; set; } = false;
     public int ScorePerLockHit { get; set; } = 5;
     public InitialLockPlacement[] InitialLockPlacements { get; set; }
 
-    public bool SpawnLocksOnRefill { get; set; } = false;
     public float LockSpawnChance { get; set; } = 0.05f;
     public LockSpawnOption[] LockSpawnOptions { get; set; }
 
@@ -40,6 +47,20 @@ public class LockingSystem
     public LockingSystem(GridModel grid)
     {
         this.grid = grid;
+    }
+
+    /// <summary>True if this tile should hold its position during collapse (acting as a floor
+    /// for whatever is above it) rather than falling. Unlocked tiles never block. A locked tile
+    /// uses its own LockGravity, falling back to the board-wide LockedTilesFallWithGravity.</summary>
+    public bool IsGravityBlocker(Symbol occ)
+    {
+        if (occ == null || !occ.IsLocked) return false;
+        switch (occ.LockGravityMode)
+        {
+            case LockGravity.Falls: return false;
+            case LockGravity.Blocker: return true;
+            default: return !LockedTilesFallWithGravity;
+        }
     }
 
     public void ApplyInitialLockPlacements(InitialLockPlacement[] overridePlacements = null)
@@ -67,24 +88,43 @@ public class LockingSystem
                 continue;
             }
 
-            occ.SetLock(placement.layers, placement.behavior, placement.movesPerLayer);
+            occ.SetLock(placement.layers, placement.behavior, placement.movesPerLayer, placement.gravity);
             applied++;
         }
         Debug.Log($"[LockingSystem] Applied {applied}/{placements.Length} initial lock placement(s).");
     }
 
-    /// <summary>Ticks every Temporary lock on the board once (called after each accepted player
-    /// move). Returns true if any tile was fully destroyed as a result, so the caller knows to
-    /// re-run gravity/refill before continuing.</summary>
-    public bool MeltAllTemporaryLocks()
+    /// <summary>Snapshot of every tile currently carrying a Temporary lock. Board takes this at
+    /// the start of a move and passes it to MeltAllTemporaryLocks afterwards, so locks that only
+    /// appeared during this move's cascade (refill spawns, freezes) don't lose a tick immediately.</summary>
+    public HashSet<Symbol> CollectTemporaryLockedSymbols()
     {
-        bool anyDestroyed = false;
+        var set = new HashSet<Symbol>();
+        for (int x = 0; x < grid.Width; x++)
+            for (int y = 0; y < grid.Height; y++)
+            {
+                var occ = grid[x, y].Occupant;
+                if (occ != null && occ.IsLocked && occ.LockBehaviorMode == LockBehavior.Temporary) set.Add(occ);
+            }
+        return set;
+    }
+
+    /// <summary>Ticks Temporary locks once (called after each accepted player move, AFTER the
+    /// move's matches have resolved). When `onlyThese` is given, only those tiles tick. Melting
+    /// never destroys a tile - ice that melts on its own just frees the tile underneath
+    /// (DestroySymbolWhenUnlocked only applies to locks broken by a match/special hit). Returns
+    /// true if any tile became fully unlocked, so the caller can re-run gravity (a freed blocker
+    /// may now fall / let the gap under it refill) and rescan for matches.</summary>
+    public bool MeltAllTemporaryLocks(HashSet<Symbol> onlyThese = null)
+    {
+        bool anyFullyUnlocked = false;
 
         for (int x = 0; x < grid.Width; x++)
             for (int y = 0; y < grid.Height; y++)
             {
                 var occ = grid[x, y].Occupant;
                 if (occ == null || occ.LockBehaviorMode != LockBehavior.Temporary) continue;
+                if (onlyThese != null && !onlyThese.Contains(occ)) continue;
 
                 bool melted = occ.TickTemporaryLock();
                 if (!melted) continue;
@@ -93,20 +133,10 @@ public class LockingSystem
                 bool fullyUnlocked = !occ.IsLocked;
                 EventBus.Publish(new LockLayerRemovedEvent(pos, occ.LockLayers, triggeredByMatch: false, fullyUnlocked));
 
-                // A Madness Symbol that's currently immune shrugs this off too, same as it would
-                // in MatchResolver.ClearCell - it fully sheds the lock (fullyUnlocked stays true,
-                // no further melting will re-trigger on it) but doesn't get destroyed alongside it.
-                bool immune = occ.IsMadness && occ.IsMadnessImmune;
-
-                if (fullyUnlocked && DestroySymbolWhenUnlocked && !immune)
-                {
-                    Object.Destroy(occ.gameObject);
-                    grid[x, y].Occupant = null;
-                    anyDestroyed = true;
-                }
+                if (fullyUnlocked) anyFullyUnlocked = true;
             }
 
-        return anyDestroyed;
+        return anyFullyUnlocked;
     }
 
     public bool ShouldSpawnFrozenTileOnRefill(int x, int y)
@@ -151,7 +181,7 @@ public class LockingSystem
                 var option = PickWeightedLockOption();
                 if (option == null) continue;
 
-                occ.SetLock(option.layers, option.behavior, option.movesPerLayer);
+                occ.SetLock(option.layers, option.behavior, option.movesPerLayer, option.gravity);
             }
     }
 

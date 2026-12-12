@@ -17,6 +17,10 @@ MonoBehaviour:
   triggerState: 8
   onlyOnStageIndex: -1
   triggerMadnessSymbol: {fileID: 0}
-  title: Grace Move
-  body: Make a Grace Move
+  title: Bonus moves!
+  body: 'Goal reached! You have a few <b>bonus moves</b> left before the stage ends.
+
+    Make
+    them count.'
+  icon: {fileID: 0}
   showOnce: 1

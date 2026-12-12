@@ -158,20 +158,20 @@ public class GameManager : MonoBehaviour
 
         if (currentState == GameplayState.Popup)
         {
-            Debug.LogWarning($"[GameManager] Ignored SetState({newState}) while a popup is active - " +
-                              "only ExitPopup can leave Popup.");
+            // Only ExitPopup can leave Popup - but DON'T lose the request. A popup can open in the
+            // middle of a cascade (tutorial tips fire on matches, fires, damage...) and the cascade
+            // keeps running underneath in slow-mo; when it finishes it asks for Idle. If that were
+            // dropped, ExitPopup would restore the stale "ResolvingMatches" and input would stay
+            // off forever. So the latest request becomes what ExitPopup returns to.
+            if (newState != GameplayState.Popup && !WouldEscapeFeatureMode(stateBeforePopup, newState))
+            {
+                Debug.Log($"[GameManager] Popup open - SetState({newState}) will apply when it closes.");
+                stateBeforePopup = newState;
+            }
             return;
         }
 
-        bool isFreeSpinInternalTransition =
-            (currentState == GameplayState.FeatureMode && newState == GameplayState.ResolvingFreeSpin)
-            || (currentState == GameplayState.ResolvingFreeSpin && newState == GameplayState.FeatureMode);
-
-        bool wouldEscapeFeatureMode = featureModeActive
-            && !isFreeSpinInternalTransition
-            && IsInputRelatedState(newState);
-
-        if (wouldEscapeFeatureMode)
+        if (WouldEscapeFeatureMode(currentState, newState))
         {
             Debug.LogWarning($"[GameManager] Ignored SetState({newState}) while FeatureMode is active - " +
                               "something tried to change state out from under the feature mode. Only " +
@@ -180,6 +180,14 @@ public class GameManager : MonoBehaviour
         }
 
         SetStateInternal(newState);
+    }
+
+    private bool WouldEscapeFeatureMode(GameplayState from, GameplayState to)
+    {
+        bool isFreeSpinInternalTransition =
+            (from == GameplayState.FeatureMode && to == GameplayState.ResolvingFreeSpin)
+            || (from == GameplayState.ResolvingFreeSpin && to == GameplayState.FeatureMode);
+        return featureModeActive && !isFreeSpinInternalTransition && IsInputRelatedState(to);
     }
 
     /// <summary>Idle/GracePeriod re-enable input directly; the mid-cascade states are what a stray

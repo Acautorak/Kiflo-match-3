@@ -1,0 +1,9 @@
+M PLUS Rounded 1c - Bold
+Designer: Coji Morishita, M+ Fonts Project
+Source: Google Fonts (https://fonts.google.com/specimen/M+PLUS+Rounded+1c)
+
+Copyright 2016 The Rounded M+ Project Authors.
+
+License: SIL Open Font License 1.1 (OFL)
+This Font Software is licensed under the SIL Open Font License, Version 1.1. This license is available with a FAQ at: http://scripts.sil.org/OFL
+http://scripts.sil.org/OFL

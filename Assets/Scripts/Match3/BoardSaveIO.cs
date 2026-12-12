@@ -90,7 +90,8 @@ public class BoardSaveIO
                         lockLayers = occ.LockLayers,
                         lockBehavior = occ.LockBehaviorMode,
                         movesPerLayer = occ.MovesPerLayer,
-                        movesUntilNextAutoUnlock = occ.MovesUntilNextAutoUnlock
+                        movesUntilNextAutoUnlock = occ.MovesUntilNextAutoUnlock,
+                        lockGravity = occ.LockGravityMode
                     };
             }
 
@@ -139,7 +140,7 @@ public class BoardSaveIO
 
                 var symbol = spawner.Spawn(x, y, cellData.type, cellData.special, gridToWorld(x, y));
                 if (symbol != null && cellData.lockLayers > 0)
-                    symbol.RestoreLockState(cellData.lockLayers, cellData.lockBehavior, cellData.movesPerLayer, cellData.movesUntilNextAutoUnlock);
+                    symbol.RestoreLockState(cellData.lockLayers, cellData.lockBehavior, cellData.movesPerLayer, cellData.movesUntilNextAutoUnlock, cellData.lockGravity);
             }
 
         if (stageManager != null && data.currentStageIndex >= 0)

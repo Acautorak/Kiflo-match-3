@@ -63,6 +63,17 @@ public class PlayerRunStats : MonoBehaviour
              "many EXTRA separate 2x2 meteors fall per proc, beyond the 1 that falls with zero " +
              "powerups picked. Only matters if meteorShowerChanceBonus is > 0.")]
     [SerializeField] private int meteorShowerCountBonus = 0;
+    [Tooltip("Chance (0-1), rolled once per matched group, that Vacuum procs: a tiny vacuum drives " +
+             "across the board, sucking up loose tiles one after another - each is collected " +
+             "exactly like a matched tile (scored, counts toward Collect goals) - and the gaps " +
+             "refill through the normal collapse, possibly cascading. Baseline 0 - purely a " +
+             "powerup-granted chance, same shape as chainLightningChanceBonus. See " +
+             "MatchResolver.TriggerVacuum.")]
+    [SerializeField] private float vacuumChanceBonus = 0f;
+    [Tooltip("Added ON TOP OF a baseline of 3 (see PlayerRunStats.BaseVacuumCount) - how many " +
+             "EXTRA tiles a single Vacuum proc sucks up, beyond the 3 it collects with zero " +
+             "powerups picked. Only matters if vacuumChanceBonus is > 0.")]
+    [SerializeField] private int vacuumCountBonus = 0;
     [SerializeField] private float scoreMultiplier = 1f;
     [SerializeField] private int bonusGraceMoves = 0;
     [SerializeField] private int kebabTapDamageBonus = 0;
@@ -131,6 +142,15 @@ public class PlayerRunStats : MonoBehaviour
 
     /// <summary>Total meteors a proc drops: the baseline above plus every powerup's meteorShowerCountBonus.</summary>
     public int MeteorShowerCount => Mathf.Max(0, BaseMeteorShowerCount + meteorShowerCountBonus);
+    /// <summary>Chance (0-1, clamped) rolled once per matched group by MatchResolver.TriggerVacuum.</summary>
+    public float VacuumChance => Mathf.Clamp01(vacuumChanceBonus);
+
+    /// <summary>How many tiles a Vacuum proc collects with zero powerups picked - same non-zero
+    /// baseline reasoning as BaseChainLightningHitCount/BaseMeteorShowerCount.</summary>
+    private const int BaseVacuumCount = 3;
+
+    /// <summary>Total tiles a Vacuum proc sucks up: the baseline above plus every powerup's vacuumCountBonus.</summary>
+    public int VacuumCount => Mathf.Max(0, BaseVacuumCount + vacuumCountBonus);
     /// <summary>Subtracted directly from a stage's lockSpawnChance (covers both lock spawn and frozen-tile rolls).</summary>
     public float LockChanceReduction => lockChanceReduction;
     /// <summary>Multiplies every scoreDelta before it's added to the board's score.</summary>
@@ -155,6 +175,8 @@ public class PlayerRunStats : MonoBehaviour
         magnetPulseHitCountBonus = 0;
         meteorShowerChanceBonus = 0f;
         meteorShowerCountBonus = 0;
+        vacuumChanceBonus = 0f;
+        vacuumCountBonus = 0;
         scoreMultiplier = 1f;
         bonusGraceMoves = 0;
         kebabTapDamageBonus = 0;
@@ -231,6 +253,20 @@ public class PlayerRunStats : MonoBehaviour
     {
         if (amount == 0) return;
         meteorShowerCountBonus = Mathf.Max(0, meteorShowerCountBonus + amount);
+        EventBus.Publish(new PlayerStatsChangedEvent(this));
+    }
+
+    public void AddVacuumChanceBonus(float amount)
+    {
+        if (amount == 0f) return;
+        vacuumChanceBonus += amount;
+        EventBus.Publish(new PlayerStatsChangedEvent(this));
+    }
+
+    public void AddVacuumCountBonus(int amount)
+    {
+        if (amount == 0) return;
+        vacuumCountBonus = Mathf.Max(0, vacuumCountBonus + amount);
         EventBus.Publish(new PlayerStatsChangedEvent(this));
     }
 
@@ -353,6 +389,8 @@ public class PlayerRunStats : MonoBehaviour
             magnetPulseHitCountBonus = magnetPulseHitCountBonus, // REQUIRES a matching field added to PlayerRunStatsSaveData - see note in RestoreFromSave
             meteorShowerChanceBonus = meteorShowerChanceBonus, // REQUIRES a matching field added to PlayerRunStatsSaveData - see note in RestoreFromSave
             meteorShowerCountBonus = meteorShowerCountBonus, // REQUIRES a matching field added to PlayerRunStatsSaveData - see note in RestoreFromSave
+            vacuumChanceBonus = vacuumChanceBonus, // REQUIRES a matching field added to PlayerRunStatsSaveData - see note in RestoreFromSave
+            vacuumCountBonus = vacuumCountBonus, // REQUIRES a matching field added to PlayerRunStatsSaveData - see note in RestoreFromSave
             scoreMultiplier = scoreMultiplier,
             bonusGraceMoves = bonusGraceMoves,
             kebabTapDamageBonus = kebabTapDamageBonus,
@@ -418,6 +456,12 @@ public class PlayerRunStats : MonoBehaviour
         // NOTE: same caveat - assumes PlayerRunStatsSaveData has a
         // `public int meteorShowerCountBonus;` field; add it there if it isn't already present.
         meteorShowerCountBonus = Mathf.Max(0, data.meteorShowerCountBonus);
+        // NOTE: same caveat - assumes PlayerRunStatsSaveData has a
+        // `public float vacuumChanceBonus;` field; add it there if it isn't already present.
+        vacuumChanceBonus = data.vacuumChanceBonus;
+        // NOTE: same caveat - assumes PlayerRunStatsSaveData has a
+        // `public int vacuumCountBonus;` field; add it there if it isn't already present.
+        vacuumCountBonus = Mathf.Max(0, data.vacuumCountBonus);
         scoreMultiplier = Mathf.Max(0f, data.scoreMultiplier);
         bonusGraceMoves = Mathf.Max(0, data.bonusGraceMoves);
         kebabTapDamageBonus = Mathf.Max(0, data.kebabTapDamageBonus);
@@ -450,6 +494,7 @@ public class PlayerRunStats : MonoBehaviour
                   $"tensionSpinChanceBonus={tensionSpinChanceBonus}, " +
                   $"magnetPulseChanceBonus={magnetPulseChanceBonus}, magnetPulseHitCountBonus={magnetPulseHitCountBonus}, " +
                   $"meteorShowerChanceBonus={meteorShowerChanceBonus}, meteorShowerCountBonus={meteorShowerCountBonus}, " +
+                  $"vacuumChanceBonus={vacuumChanceBonus}, vacuumCountBonus={vacuumCountBonus}, " +
                   $"bonusGraceMoves={bonusGraceMoves}, kebabTapDamageBonus={kebabTapDamageBonus}, colorBonuses={colorBonuses.Count}");
         EventBus.Publish(new PlayerStatsChangedEvent(this));
     }

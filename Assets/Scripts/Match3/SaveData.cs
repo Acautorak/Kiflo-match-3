@@ -18,6 +18,8 @@ public class BoardSaveData
     public int graceMovesRemaining;
     public float graceRandomSpecialChance;
     public bool isAwaitingPowerupSelection;
+    public int vacuumCountBonus;
+    public float vacuumChanceBonus;
 }
 
 [Serializable]
@@ -32,6 +34,7 @@ public class CellSaveData
     public LockBehavior lockBehavior;
     public int movesPerLayer;
     public int movesUntilNextAutoUnlock;
+    public LockGravity lockGravity; // older saves load as BoardDefault (enum value 0)
 }
 
 /// <summary>Persists PlayerRunStats' accumulated powerup modifiers - see PlayerRunStats.BuildSaveData/RestoreFromSave.</summary>
@@ -56,6 +59,8 @@ public class PlayerRunStatsSaveData
     public int magnetPulseHitCountBonus;
     public float meteorShowerChanceBonus;
     public int meteorShowerCountBonus;
+    public float vacuumChanceBonus;
+    public int vacuumCountBonus;
 }
 
 [Serializable]

@@ -174,6 +174,9 @@ public class SymbolSpawner
         // burning out) - one fix here covers both paths.
         instance.ClearMadness();
 
+        // And lock state - a pooled instance must never come back out of Spawn() still frozen.
+        if (instance.IsLocked) instance.SetLock(0, LockBehavior.None);
+
         instance.gameObject.SetActive(false);
 
         if (!pool.TryGetValue(instance.Type, out var queue))

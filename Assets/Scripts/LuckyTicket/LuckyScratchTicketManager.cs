@@ -89,11 +89,19 @@ public class LuckyScratchTicketManager : MonoBehaviour
              "the board/HUD snapping back the instant the last reveal lands.")]
     [Min(0f)]
     [SerializeField] private float windDownDelay = 1.2f;
+    [Tooltip("After a won/cashed-out ticket, keep it open with its results until the player presses " +
+             "COLLECT (see Collect / LuckyTicketFX), auto-closing after this many seconds. 0 = don't wait - " +
+             "close right after Wind Down Delay like before. A lost ticket (HP hit 0) never waits.")]
+    [Min(0f)]
+    [SerializeField] private float collectAutoClose = 6f;
     [Tooltip("Invoked once the outcome is decided but before windDownDelay starts counting - hook " +
              "a ticket-wide animation here (the whole card sliding/fading, a win banner, confetti, " +
              "a 'shattered' effect on a loss, etc.). OnModeWon/OnModeLost still fire afterward, " +
              "once windDownDelay has fully elapsed and the mode is actually tearing down.")]
     public UnityEvent OnTicketWindDown;
+    /// <summary>Same moment as OnTicketWindDown, with the outcome: (survived, cashedOut). cashedOut =
+    /// the player took the early exit. LuckyTicketFX shows the results/COLLECT from this.</summary>
+    public event System.Action<bool, bool> TicketWindingDown;
 
     [Header("Events")]
     public UnityEvent OnModeStarted;
@@ -107,12 +115,28 @@ public class LuckyScratchTicketManager : MonoBehaviour
     /// <summary>True once enough panels have been scratched (see earlyExitUnlockFraction) and the
     /// mode hasn't already started ending some other way.</summary>
     public bool CanExitEarly => IsActive && !isEnding && earlyExitUnlocked;
+    /// <summary>True from the moment the outcome is decided until the mode closes.</summary>
+    public bool IsEnding => isEnding;
+    /// <summary>Every scratch panel on the ticket (read-only use, e.g. effects).</summary>
+    public LuckyScratchPanel[] Panels => panels;
+    /// <summary>True if a won ticket stays open for the player to press COLLECT (see Collect).</summary>
+    public bool WaitsForCollect => collectAutoClose > 0f;
+    /// <summary>Configured auto-reveal timeout in seconds (0 = none).</summary>
+    public float AutoRevealTimeout => autoRevealTimeout;
+    /// <summary>Seconds left before the remaining panels auto-reveal, or -1 when there's no timeout
+    /// running (no timeout configured, not scratching yet, or already ending).</summary>
+    public float AutoRevealRemaining =>
+        autoRevealTimeout > 0f && IsActive && !isEnding && scratchStartTime >= 0f
+            ? Mathf.Max(0f, autoRevealTimeout - (Time.time - scratchStartTime))
+            : -1f;
 
     private Coroutine timeoutRoutine;
     private Coroutine endingRoutine;
     private bool isEnding;
     private bool earlyExitUnlocked;
     private int ticketPlayCount;
+    private float scratchStartTime = -1f;
+    private bool collectRequested;
 
     private void Awake()
     {
@@ -161,6 +185,8 @@ public class LuckyScratchTicketManager : MonoBehaviour
         endingRoutine = null;
         PanelsRevealed = 0;
         ticketPlayCount++;
+        scratchStartTime = -1f;
+        collectRequested = false;
 
         // Lock the board and switch scene objects immediately - don't wait on the popup for
         // this part, so nothing is clickable underneath it even during the announcement (same
@@ -201,6 +227,7 @@ public class LuckyScratchTicketManager : MonoBehaviour
             }
         }
 
+        scratchStartTime = Time.time;
         OnPanelsRevealedChanged?.Invoke(PanelsRevealed, panels?.Length ?? 0);
         OnModeStarted?.Invoke();
         EventBus.Publish(new FeatureModeStartedEvent(FeatureId));
@@ -317,7 +344,7 @@ public class LuckyScratchTicketManager : MonoBehaviour
         if (!CanExitEarly) return;
 
         Debug.Log($"[LuckyScratchTicketManager] Player exited early after {PanelsRevealed}/{panels.Length} panels - skipping the rest.");
-        BeginEnding(survived: true);
+        BeginEnding(survived: true, cashedOut: true);
     }
 
     /// <summary>Locks in the outcome immediately (no more reveals get processed - see the
@@ -328,23 +355,43 @@ public class LuckyScratchTicketManager : MonoBehaviour
     /// back the instant the last reveal lands. Also fires OnEarlyExitUsed defensively if the exit
     /// button happened to still be visible (e.g. a death or the timeout landed the same frame it
     /// unlocked) so the UI always ends up hiding it, not just on the ExitEarly() path.</summary>
-    private void BeginEnding(bool survived)
+    private void BeginEnding(bool survived, bool cashedOut = false)
     {
         if (isEnding) return;
         isEnding = true;
+        collectRequested = false;
 
         if (earlyExitUnlocked) OnEarlyExitUsed?.Invoke();
 
         if (timeoutRoutine != null) StopCoroutine(timeoutRoutine);
 
         OnTicketWindDown?.Invoke();
+        TicketWindingDown?.Invoke(survived, cashedOut);
         endingRoutine = StartCoroutine(EndAfterWindDown(survived));
     }
 
     private IEnumerator EndAfterWindDown(bool survived)
     {
         if (windDownDelay > 0f) yield return new WaitForSeconds(windDownDelay);
+
+        // Let the player read the results and press COLLECT - but never hold up a lost ticket.
+        if (survived && collectAutoClose > 0f)
+        {
+            float waited = 0f;
+            while (!collectRequested && waited < collectAutoClose)
+            {
+                waited += Time.deltaTime;
+                yield return null;
+            }
+        }
         EndFeatureMode(survived);
+    }
+
+    /// <summary>The results' COLLECT button: closes the ticket now instead of waiting out
+    /// collectAutoClose. Does nothing until the outcome has been decided.</summary>
+    public void Collect()
+    {
+        if (IsActive && isEnding) collectRequested = true;
     }
 
     private IEnumerator TimeoutRoutine()
@@ -405,7 +452,7 @@ public class LuckyScratchTicketManager : MonoBehaviour
     {
         if (group == null) return;
         foreach (var go in group)
-            if (go != null) go.SetActive(active);
+            if (go != null) UIAnim.SetActive(go, active); // animates panels that have a UIPanelTween
     }
 
     /// <summary>Call from a pause menu / forfeit button if you need to bail out early - this

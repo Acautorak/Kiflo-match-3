@@ -84,14 +84,16 @@ public class StageGenerationConfig : ScriptableObject
     public FloatRange lockSpawnChance = new FloatRange { min = 0.02f, max = 0.12f };
 
     [Header("Locks / Freezing - Shared Option Pool")]
-    [Tooltip("Pool of lock configurations drawn from for initial placements. Each entry's own " +
-             "`weight` field controls how often it's picked - reweight or add/remove entries here " +
-             "to shift the mix (more Temporary vs Permanent, heavier layer counts, etc).")]
+    [Tooltip("Pool of lock configurations for procedural stages - used for initial placements AND " +
+             "for frozen tiles that appear mid-stage (refills / freezing existing). Each entry's " +
+             "`weight` controls how often it's picked. Default mix: Falls entries total 6, Blocker 1.5 " +
+             "= roughly 1 blocker per 4 falling frozen tiles.")]
     public LockSpawnOption[] lockSpawnOptions =
     {
-        new LockSpawnOption { layers = 1, behavior = LockBehavior.Temporary, movesPerLayer = 3, weight = 3f },
-        new LockSpawnOption { layers = 2, behavior = LockBehavior.Temporary, movesPerLayer = 3, weight = 2f },
-        new LockSpawnOption { layers = 1, behavior = LockBehavior.Permanent, weight = 1f },
+        new LockSpawnOption { layers = 1, behavior = LockBehavior.Temporary, movesPerLayer = 3, weight = 3f, gravity = LockGravity.Falls },
+        new LockSpawnOption { layers = 2, behavior = LockBehavior.Temporary, movesPerLayer = 3, weight = 2f, gravity = LockGravity.Falls },
+        new LockSpawnOption { layers = 1, behavior = LockBehavior.Permanent, weight = 1f, gravity = LockGravity.Falls },
+        new LockSpawnOption { layers = 2, behavior = LockBehavior.Permanent, weight = 1.5f, gravity = LockGravity.Blocker },
     };
 
     [Header("Frozen Tiles")]
@@ -105,18 +107,19 @@ public class StageGenerationConfig : ScriptableObject
     };
     public IntRange frozenTileBottomRowCount = new IntRange { min = 1, max = 3 };
 
-    [Header("Board Shapes")]
-    [Tooltip("Stage depth at which a non-rectangular board shape can first be picked for a stage. " +
-             "Below this depth (and whenever shapeTemplates is empty), every generated stage is a " +
-             "full rectangle - same 'gated by depth' pattern as frozen tiles and locks-on-refill above.")]
-    [Min(0)] public int shapesUnlockDepth = 20;
-    [Tooltip("Weighted pool of hand-authored shape templates (holes, silhouettes, jagged edges) " +
-             "the generator draws from - see ProceduralStageGenerator.GenerateShape. Each template " +
-             "is centered and cropped/padded to fit the board's actual width/height, then validated " +
-             "(no all-hole columns, no unreachable pocket under 3 cells) before use, so templates " +
-             "authored at one board size are safe to reuse across others. Leave empty to disable " +
-             "shapes entirely regardless of shapesUnlockDepth.")]
+    [Header("Special Layouts (map)")]
+    [Tooltip("Pool of hand-made level layouts (holes, silhouettes, jagged edges). Normal stages are " +
+             "always a full rectangle - these are only used by 'special layout' stage nodes on the map " +
+             "(see MapGenerationConfig.shapedStageChance), which pick one by weight. Entries with no " +
+             "holes (a full rectangle) or weight 0 are skipped automatically. Each layout is centred " +
+             "and cropped/padded to the board size and validated before use.")]
     public ShapeTemplate[] shapeTemplates;
+
+    [Header("Special Layouts - small boards (map)")]
+    [Tooltip("Layouts for the smaller board size (MapGenerationConfig > Small Boards, 6x8 by default), drawn " +
+             "at that size. Used by small-board stage nodes that roll a special layout; the rest get a plain " +
+             "small rectangle. Same rules as above: entries with no holes or weight 0 are skipped.")]
+    public ShapeTemplate[] compactShapeTemplates;
 
     [Header("Madness Feature Mode")]
     [Tooltip("Which feature mode a stage's Madness meter fill requests when it fills, weighted the " +

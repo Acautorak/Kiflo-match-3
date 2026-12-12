@@ -31,6 +31,11 @@ public class StageDefinition
     public bool spawnLocksOnRefill = false;
     public bool destroySymbolWhenUnlocked = true;
     public bool lockedTilesFallWithGravity = false;
+    [Tooltip("Lock pool for frozen tiles that appear DURING this stage (refills / freezing existing " +
+             "tiles). Filled automatically for procedural stages from StageGenerationConfig.lockSpawnOptions, " +
+             "so one list drives initial placements and mid-stage spawns alike. Leave empty on a " +
+             "hand-authored stage to fall back to the Board's own Lock Spawn Options.")]
+    public LockSpawnOption[] lockSpawnOptions;
     public FrozenTileSpawnMode frozenTileSpawnMode = FrozenTileSpawnMode.None;
     [Min(0)] public int frozenTileBottomRowCount = 0;
     [Min(0)] public int gracePeriodMoves = 3;

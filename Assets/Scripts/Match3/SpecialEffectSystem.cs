@@ -36,14 +36,16 @@ public class SpecialEffectSystem
     public List<Vector2Int> ComputeRowClearAffectedCells(Vector2Int origin)
     {
         var affected = new List<Vector2Int>();
-        for (int x = 0; x < grid.Width; x++) affected.Add(new Vector2Int(x, origin.y));
+        for (int x = 0; x < grid.Width; x++)
+            if (grid.IsActive(x, origin.y)) affected.Add(new Vector2Int(x, origin.y)); // skip layout holes
         return affected;
     }
 
     public List<Vector2Int> ComputeColumnClearAffectedCells(Vector2Int origin)
     {
         var affected = new List<Vector2Int>();
-        for (int y = 0; y < grid.Height; y++) affected.Add(new Vector2Int(origin.x, y));
+        for (int y = 0; y < grid.Height; y++)
+            if (grid.IsActive(origin.x, y)) affected.Add(new Vector2Int(origin.x, y)); // skip layout holes
         return affected;
     }
 
@@ -54,7 +56,7 @@ public class SpecialEffectSystem
             for (int dy = -1; dy <= 1; dy++)
             {
                 int nx = origin.x + dx, ny = origin.y + dy;
-                if (grid.InBounds(nx, ny))
+                if (grid.InBounds(nx, ny) && grid.IsActive(nx, ny)) // skip layout holes
                     affected.Add(new Vector2Int(nx, ny));
             }
 
@@ -79,7 +81,11 @@ public class SpecialEffectSystem
     /// called its matching Compute*AffectedCells and converted to an array - same behavior,
     /// fewer near-identical methods.
     /// </summary>
-    public Vector2Int[] ActivateSpecial(Symbol special)
+    /// <param name="colorOverride">For ColorClear: the colour to wipe. Pass the colour of the run
+    /// the special was matched into (it's a wildcard, so that can differ from its own Type) - the
+    /// player expects "match it with blue, all blue goes". Null = its own Type (e.g. when it was
+    /// caught in another special's blast rather than matched).</param>
+    public Vector2Int[] ActivateSpecial(Symbol special, SymbolType? colorOverride = null)
     {
         var pos = special.GridPosition;
         var affected = special.Special switch
@@ -87,7 +93,7 @@ public class SpecialEffectSystem
             SpecialType.RowClear => ComputeRowClearAffectedCells(pos).ToArray(),
             SpecialType.ColumnClear => ComputeColumnClearAffectedCells(pos).ToArray(),
             SpecialType.Bomb => ComputeBombAffectedCells(pos).ToArray(),
-            SpecialType.ColorClear => ComputeColorClearAffectedCells(pos, special.Type).ToArray(),
+            SpecialType.ColorClear => ComputeColorClearAffectedCells(pos, colorOverride ?? special.Type).ToArray(),
             _ => new Vector2Int[0]
         };
 

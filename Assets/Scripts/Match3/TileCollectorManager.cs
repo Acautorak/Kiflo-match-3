@@ -144,6 +144,6 @@ public class TileCollectorManager : MonoBehaviour
     {
         if (group == null) return;
         foreach (var go in group)
-            if (go != null) go.SetActive(active);
+            if (go != null) UIAnim.SetActive(go, active); // animates panels that have a UIPanelTween
     }
 }

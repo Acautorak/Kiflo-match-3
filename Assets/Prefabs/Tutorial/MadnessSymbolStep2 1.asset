@@ -14,9 +14,13 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TutorialStepDefinition
   id: 
   triggerType: 1
-  triggerState: 10
+  triggerState: 0
   onlyOnStageIndex: -1
   triggerMadnessSymbol: {fileID: 11400000, guid: dba6bc74f8e34bc48ac1327a6f5e55fa, type: 2}
-  title: Choco treasute
-  body: Needs 7 dmg to destroy and increases value each move
+  title: Choco Treasure
+  body: 'Worth <b>more points every move</b> it survives.
+
+    Takes <b>7 matches</b>
+    to crack open.'
+  icon: {fileID: 0}
   showOnce: 1

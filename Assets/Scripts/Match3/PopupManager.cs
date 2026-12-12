@@ -16,6 +16,8 @@ public class PopupManager : MonoBehaviour
 
     private readonly Queue<PopupRequest> queue = new Queue<PopupRequest>();
     private PopupRequest current;
+    /// <summary>How many popups have shown back-to-back since the queue was last empty.</summary>
+    private int shownInBatch;
 
     private void Awake()
     {
@@ -52,11 +54,15 @@ public class PopupManager : MonoBehaviour
         if (queue.Count == 0)
         {
             current = null;
+            shownInBatch = 0;
             if (gameManager != null && gameManager.IsPopupActive) gameManager.ExitPopup();
             return;
         }
 
         current = queue.Dequeue();
+        shownInBatch++;
+        current.PageNumber = shownInBatch;
+        current.PageCount = shownInBatch + queue.Count;
 
         if (current.PausesGame && gameManager != null) gameManager.EnterPopup();
 

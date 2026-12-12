@@ -46,7 +46,7 @@ public class TileCollectorIntroPopup : MonoBehaviour
         _isShowing = true;
         _shownAtRealtime = Time.unscaledTime;
 
-        if (panelRoot != null) panelRoot.SetActive(true);
+        if (panelRoot != null) UIAnim.SetActive(panelRoot, true);
         Time.timeScale = 0f;
     }
 
@@ -62,7 +62,7 @@ public class TileCollectorIntroPopup : MonoBehaviour
         if (!_isShowing) return;
         _isShowing = false;
 
-        if (panelRoot != null) panelRoot.SetActive(false);
+        if (panelRoot != null) UIAnim.SetActive(panelRoot, false);
         Time.timeScale = 1f;
 
         var callback = _onDismissed;

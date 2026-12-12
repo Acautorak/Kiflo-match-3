@@ -13,4 +13,6 @@ public class InitialLockPlacement
     public LockBehavior behavior = LockBehavior.Permanent;
     [Tooltip("Only used when behavior = Temporary: how many player moves before this loses one layer automatically.")]
     [Min(1)] public int movesPerLayer = 3;
+    [Tooltip("Falls = drops into empty space like a normal tile. Blocker = stays put; tiles slide in diagonally to fill the gap under it. Board Default = use the board/stage 'Locked Tiles Fall With Gravity' toggle.")]
+    public LockGravity gravity = LockGravity.BoardDefault;
 }

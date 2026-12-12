@@ -207,7 +207,52 @@ public class MadnessSystem
         }
     }
 
-    public bool ShouldSpawnOnRefill() => SpawnMadnessOnRefill && Random.value < MadnessSpawnChance;
+    /// <summary>Natural spawns are skipped while this many Madness Symbols are already on the board (0 = no cap).</summary>
+    public int MaxNaturalOnBoard { get; set; } = 2;
+    /// <summary>Player moves that must pass after a natural spawn before the next one can roll.</summary>
+    public int MinMovesBetweenNaturalSpawns { get; set; } = 6;
+    private int movesSinceNaturalSpawn;
+
+    /// <summary>Board calls this once per player move (cooldown pacing for natural spawns).</summary>
+    public void NotifyPlayerMove() => movesSinceNaturalSpawn++;
+    /// <summary>Board calls this when a stage starts: the first natural spawn waits a full cooldown.</summary>
+    public void ResetNaturalSpawnCooldown() => movesSinceNaturalSpawn = 0;
+
+    /// <summary>
+    /// Natural (random) refill spawn roll: the per-tile chance only counts once the cooldown has
+    /// passed and the board isn't already at the cap - so big cascades/specials that refill lots
+    /// of tiles can't rain Oddballs. Guaranteed drop-ins (QueueForcedRefillSpawn) skip all this.
+    /// </summary>
+    public bool ShouldSpawnOnRefill()
+    {
+        if (!SpawnMadnessOnRefill) return false;
+        if (movesSinceNaturalSpawn < MinMovesBetweenNaturalSpawns) return false;
+        if (MaxNaturalOnBoard > 0 && CountOnBoard() >= MaxNaturalOnBoard) return false;
+        if (Random.value >= MadnessSpawnChance) return false;
+        movesSinceNaturalSpawn = 0;
+        return true;
+    }
+
+    private int CountOnBoard()
+    {
+        int n = 0;
+        foreach (var cell in grid.RawGrid)
+            if (cell != null && cell.Occupant != null && cell.Occupant.IsMadness) n++;
+        return n;
+    }
+
+    // Guaranteed drop-ins: each queued definition turns one tile of the NEXT refill into that
+    // Madness Symbol (see GravityController.CollapseVertical), regardless of SpawnMadnessOnRefill.
+    // Used by MadnessGoalSeeder to make sure goal stages always get their symbols.
+    private readonly Queue<MadnessSymbolDefinition> forcedRefillSpawns = new Queue<MadnessSymbolDefinition>();
+    public int PendingForcedRefillSpawns => forcedRefillSpawns.Count;
+    public void QueueForcedRefillSpawn(MadnessSymbolDefinition definition)
+    {
+        if (definition != null) forcedRefillSpawns.Enqueue(definition);
+    }
+    public MadnessSymbolDefinition TakeForcedRefillSpawn() =>
+        forcedRefillSpawns.Count > 0 ? forcedRefillSpawns.Dequeue() : null;
+    public void ClearForcedRefillSpawns() => forcedRefillSpawns.Clear();
 
     public MadnessSymbolDefinition PickWeightedOption()
     {

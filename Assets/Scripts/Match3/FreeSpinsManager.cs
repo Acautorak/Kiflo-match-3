@@ -200,7 +200,7 @@ public class FreeSpinsManager : MonoBehaviour
     {
         if (group == null) return;
         foreach (var go in group)
-            if (go != null) go.SetActive(active);
+            if (go != null) UIAnim.SetActive(go, active); // animates panels that have a UIPanelTween
     }
 
     /// <summary>Call from a pause menu / forfeit button if you need to bail out early, forfeiting any unused spins.</summary>

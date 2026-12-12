@@ -1,0 +1,29 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 01586ab10518ebd479468ecccab8bcdb, type: 3}
+  m_Name: Tut_SpecialTile
+  m_EditorClassIdentifier: Assembly-CSharp::TutorialStepDefinition
+  id: 
+  triggerType: 8
+  triggerState: 0
+  onlyOnStageIndex: -1
+  triggerMadnessSymbol: {fileID: 0}
+  title: Special tile!
+  body: 'Match <b>4</b> to make a tile that clears a whole <b>row or column</b>.
+
+    Match
+    <b>5</b> for one that clears <b>every tile of a colour</b>.
+
+    Match a special
+    tile to set it off.'
+  icon: {fileID: 0}
+  showOnce: 1

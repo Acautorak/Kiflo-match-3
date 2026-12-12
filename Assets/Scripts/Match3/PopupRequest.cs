@@ -11,9 +11,23 @@ using System;
 public class PopupRequest
 {
     public string Title;
+    /// <summary>Supports TextMeshPro rich text (&lt;b&gt;, &lt;color=#...&gt;, ...).</summary>
     public string Body;
 
-    /// <summary>Leave null for a default "OK" button that just closes the popup.</summary>
+    /// <summary>Optional small label above the title, e.g. "TIP". When more popups are queued
+    /// behind this one, PopupView adds the page count ("TIP  1/3").</summary>
+    public string Eyebrow;
+
+    /// <summary>Optional picture shown above the title (e.g. a Madness Symbol's icon).</summary>
+    public UnityEngine.Sprite Icon;
+
+    /// <summary>Filled in by PopupManager: this popup's position in the current run of
+    /// back-to-back popups, and how many there are (including any still queued).</summary>
+    public int PageNumber = 1;
+    public int PageCount = 1;
+
+    /// <summary>Leave null for a default button that just closes the popup ("Next" while more
+    /// popups are queued behind it, "Got it!" on the last one).</summary>
     public PopupButtonOption Button;
 
     /// <summary>

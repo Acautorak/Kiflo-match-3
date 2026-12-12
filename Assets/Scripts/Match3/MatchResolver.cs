@@ -133,6 +133,17 @@ public class MatchResolver
     /// Time.timeScale, so this plays out longer in real time while MeteorShowerImpactTimeScale is active).</summary>
     public float MeteorShowerImpactPauseDuration { get; set; } = 0.15f;
 
+    /// <summary>How long (seconds) the vacuum takes to drive from one target tile to the next.</summary>
+    public float VacuumTravelDuration { get; set; } = 0.2f;
+
+    /// <summary>How long (seconds) the vacuum pauses on each tile while it's being swallowed - the
+    /// tile's own shrink-into-the-vacuum tween (Symbol.PlayMergeInto) runs in parallel.</summary>
+    public float VacuumSuckDuration { get; set; } = 0.3f;
+
+    /// <summary>How long (seconds) the vacuum takes to drive off the board after its last tile,
+    /// before this step's collapse/refill starts.</summary>
+    public float VacuumExitDuration { get; set; } = 0.25f;
+
     public MatchResolver(GridModel grid, GravityController gravityController, SpecialEffectSystem specialEffectSystem,
         MadnessSystem madnessSystem, LockingSystem lockingSystem, BurningSystem burningSystem, ScoreTracker scoreTracker, SymbolSpawner symbolSpawner,
         PlayerHealth playerHealth, PlayerRunStats playerRunStats, MadnessBoardModifiers madnessBoardModifiers,
@@ -183,6 +194,7 @@ public class MatchResolver
             var tensionSpinProcs = new List<(bool isColumn, int index)>();
             int magnetPulseProcCount = 0;
             int meteorShowerProcCount = 0;
+            int vacuumProcCount = 0;
 
             foreach (var group in currentGroups)
             {
@@ -281,26 +293,30 @@ public class MatchResolver
                     if (meteorChance > 0f && Random.value < meteorChance)
                         meteorShowerProcCount++;
                 }
-            }
 
-            // Any special symbols caught inside this match activate and pull in extra cells.
-            var extraCleared = new HashSet<Vector2Int>();
-            bool anySpecialActivated = false;
-            foreach (var pos in allPositions)
-            {
-                var occ = grid[pos.x, pos.y].Occupant;
-                if (occ != null && occ.Special != SpecialType.None)
+                // Vacuum: same once-per-group roll granularity as the others. Like Magnet Pulse and
+                // Meteor Shower it doesn't care which group/color triggered it - TriggerVacuum picks
+                // its own targets when it actually runs. Baseline chance is 0 - see
+                // PlayerRunStats.VacuumChance / PowerupDefinition.vacuumChanceBonus.
+                if (playerRunStats != null)
                 {
-                    if (!anySpecialActivated)
-                    {
-                        anySpecialActivated = true;
-                        gameManager?.SetState(GameManager.GameplayState.ResolvingSpecialMadness);
-                    }
-                    foreach (var a in specialEffectSystem.ActivateSpecial(occ)) extraCleared.Add(a);
+                    float vacuumChance = playerRunStats.VacuumChance;
+                    if (vacuumChance > 0f && Random.value < vacuumChance)
+                        vacuumProcCount++;
                 }
             }
-            foreach (var p in extraCleared) allPositions.Add(p);
-            if (anySpecialActivated) gameManager?.SetState(GameManager.GameplayState.ResolvingMatches);
+
+            // Any special symbols caught inside this match activate and pull in extra cells - and
+            // any special caught in THOSE blasts fires too (chain reaction), each one exactly once.
+            // A ColorClear wipes the colour of the run it was matched into (see BuildColorHints).
+            var colorHints = BuildColorHints(currentGroups);
+            var activatedSpecials = new HashSet<Vector2Int>();
+            bool anySpecialActivated = ExpandSpecialChain(allPositions, activatedSpecials, colorHints);
+            if (anySpecialActivated)
+            {
+                gameManager?.SetState(GameManager.GameplayState.ResolvingSpecialMadness);
+                gameManager?.SetState(GameManager.GameplayState.ResolvingMatches);
+            }
 
             // Chain Lightning: each proc jumps to up to ChainLightningHitCount fully random
             // still-occupied cells anywhere on the board (skipping anything already being cleared
@@ -324,6 +340,24 @@ public class MatchResolver
                 gameManager?.SetState(GameManager.GameplayState.ResolvingSpecialMadness);
                 for (int i = 0; i < meteorShowerProcCount; i++)
                     yield return TriggerMeteorShower(allPositions);
+                gameManager?.SetState(GameManager.GameplayState.ResolvingMatches);
+            }
+
+            // Specials struck by Chain Lightning / Meteor Shower go off as well (not just vanish).
+            if (lightningProcOrigins.Count > 0 || meteorShowerProcCount > 0)
+                ExpandSpecialChain(allPositions, activatedSpecials, colorHints);
+
+            // Vacuum: runs here (before the ClearCell pass, after Lightning/Meteor have claimed
+            // their cells into allPositions so it never double-collects them) but - unlike those
+            // two - collects its tiles ITSELF as it goes, so each one visibly gets swallowed at the
+            // moment the vacuum reaches it instead of all vanishing together at the end. The empty
+            // cells it leaves behind are refilled by this same step's Collapse() below, together
+            // with the original match's cells - no separate refill logic needed.
+            if (vacuumProcCount > 0)
+            {
+                gameManager?.SetState(GameManager.GameplayState.ResolvingSpecialMadness);
+                for (int i = 0; i < vacuumProcCount; i++)
+                    yield return TriggerVacuum(allPositions, chainCount);
                 gameManager?.SetState(GameManager.GameplayState.ResolvingMatches);
             }
 
@@ -388,7 +422,12 @@ public class MatchResolver
                 // to turn into the special on some future pass once it's actually clear.
                 bool seedIsProtected = occBefore != null &&
                     (occBefore.IsLocked || (occBefore.IsMadness && occBefore.IsMadnessImmune));
-                if (isSpecialSeed && (occBefore == null || !seedIsProtected)) continue;
+                // A plain tile on the seed simply turns into the new special (no ClearCell). An
+                // Oddball or an (already-fired) special sitting there goes through ClearCell first,
+                // so its on-cleared effects fire and it counts toward "clear the Oddballs" goals -
+                // previously it was silently destroyed when the new special replaced it.
+                bool seedIsPlainTile = occBefore != null && !occBefore.IsMadness && occBefore.Special == SpecialType.None;
+                if (isSpecialSeed && (occBefore == null || (!seedIsProtected && seedIsPlainTile))) continue;
 
                 // A locked cell always makes real progress even when not destroyed - RemoveLockLayer()
                 // unconditionally removes one layer on every hit, so it's finite and guaranteed to
@@ -473,6 +512,50 @@ public class MatchResolver
                 currentGroups = new List<MatchGroup>();
             }
         }
+    }
+
+    /// <summary>
+    /// Fires every special symbol inside `cells` and folds its blast area into `cells`, then keeps
+    /// going for specials caught in those blasts - a Row Clear that sweeps through a Bomb sets the
+    /// Bomb off, and so on. Each special fires at most once (tracked in `activated`, which callers
+    /// share across a cascade step so a second call never re-fires one). A LOCKED special doesn't
+    /// fire: it takes a lock hit in ClearCell like any tile and can fire once it's free.
+    /// Returns true if anything fired.
+    /// </summary>
+    private bool ExpandSpecialChain(HashSet<Vector2Int> cells, HashSet<Vector2Int> activated,
+        Dictionary<Vector2Int, SymbolType> colorHints = null)
+    {
+        bool any = false;
+        var queue = new Queue<Vector2Int>(cells);
+        while (queue.Count > 0)
+        {
+            var pos = queue.Dequeue();
+            if (!grid.InBounds(pos) || activated.Contains(pos)) continue;
+            var occ = grid[pos.x, pos.y].Occupant;
+            if (occ == null || occ.Special == SpecialType.None || occ.IsLocked) continue;
+
+            activated.Add(pos);
+            any = true;
+            SymbolType? hint = colorHints != null && colorHints.TryGetValue(pos, out var c) ? c : (SymbolType?)null;
+            foreach (var a in specialEffectSystem.ActivateSpecial(occ, hint))
+                if (cells.Add(a)) queue.Enqueue(a);
+        }
+        return any;
+    }
+
+    /// <summary>For each ColorClear inside a matched group: the colour of the run it was matched
+    /// into (it's a wildcard, so it can join a run of a different colour than its own).</summary>
+    private Dictionary<Vector2Int, SymbolType> BuildColorHints(List<MatchGroup> groups)
+    {
+        var hints = new Dictionary<Vector2Int, SymbolType>();
+        foreach (var group in groups)
+            foreach (var p in group.Cells)
+            {
+                var occ = grid[p.x, p.y].Occupant;
+                if (occ != null && occ.Special == SpecialType.ColorClear && !hints.ContainsKey(p))
+                    hints[p] = GetMatchedColor(group.Cells, p);
+            }
+        return hints;
     }
 
     private void RegisterSpecialsFromMatchGroup(MatchGroup group,
@@ -672,6 +755,131 @@ public class MatchResolver
             new Vector2Int(anchor.x, anchor.y + 1),
             new Vector2Int(anchor.x + 1, anchor.y + 1)
         };
+    }
+
+    /// <summary>A tile the vacuum is allowed to take: occupied, not locked, not a Madness Symbol and
+    /// not a Special. Locked/Madness/Special tiles each have their own clear-time behavior (lock
+    /// hits, onClearedEffects, special activation) that lives in ClearCell/Resolve and would be
+    /// silently skipped by a direct collect, so the vacuum simply leaves them alone - it only
+    /// picks up "loose" ordinary tiles.</summary>
+    private static bool IsVacuumEligible(Symbol occ) =>
+        occ != null && !occ.IsLocked && !occ.IsMadness && occ.Special == SpecialType.None;
+
+    /// <summary>
+    /// One Vacuum proc: picks a random eligible tile as its first target, then repeatedly hops to
+    /// the NEAREST remaining eligible tile (ties broken randomly) until it has PlayerRunStats.
+    /// VacuumCount targets - a short sweeping path across one region of the board, deliberately
+    /// unlike Chain Lightning's board-wide random jumps. For each target it drives over (publishing
+    /// VacuumMoveEvent and waiting VacuumTravelDuration), then collects the tile on the spot:
+    /// publishes SymbolMatchedEvent (so Collect-type stage goals count it exactly like a match),
+    /// adds the normal ComputeMatchScore for it, empties the grid cell immediately, and plays
+    /// Symbol.PlayMergeInto so the real tile shrinks into the vacuum before being despawned the same
+    /// way ClearCell/Combine do. Doesn't touch gravity itself - the caller's Collapse() right after
+    /// this step's clear pass refills every hole it leaves, and the following MatchFinder rescan
+    /// picks up any new matches, so "refilling the empty spaces" needs no new code.
+    /// </summary>
+    private IEnumerator TriggerVacuum(HashSet<Vector2Int> allPositions, int chainCount)
+    {
+        int count = playerRunStats?.VacuumCount ?? 0;
+        if (count <= 0) yield break;
+
+        var candidates = new List<Vector2Int>();
+        for (int x = 0; x < grid.Width; x++)
+            for (int y = 0; y < grid.Height; y++)
+            {
+                var pos = new Vector2Int(x, y);
+                if (allPositions.Contains(pos)) continue; // already being cleared this step
+                if (IsVacuumEligible(grid[x, y].Occupant)) candidates.Add(pos);
+            }
+
+        if (candidates.Count == 0) yield break;
+
+        // Build the whole path up front: random start, then greedy nearest-neighbor.
+        var targets = new List<Vector2Int>();
+        var current = candidates[Random.Range(0, candidates.Count)];
+        candidates.Remove(current);
+        targets.Add(current);
+
+        while (targets.Count < count && candidates.Count > 0)
+        {
+            int bestIndex = -1;
+            int bestDistance = int.MaxValue;
+            int tieCount = 0;
+            for (int i = 0; i < candidates.Count; i++)
+            {
+                int d = (candidates[i] - current).sqrMagnitude;
+                if (d < bestDistance)
+                {
+                    bestDistance = d;
+                    bestIndex = i;
+                    tieCount = 1;
+                }
+                else if (d == bestDistance)
+                {
+                    tieCount++;
+                    if (Random.Range(0, tieCount) == 0) bestIndex = i; // reservoir pick among ties
+                }
+            }
+
+            current = candidates[bestIndex];
+            candidates.RemoveAt(bestIndex);
+            targets.Add(current);
+        }
+
+        float travel = Mathf.Max(0.02f, VacuumTravelDuration);
+        float suck = Mathf.Max(0.02f, VacuumSuckDuration);
+        float exit = Mathf.Max(0.02f, VacuumExitDuration);
+
+        Debug.Log($"[MatchResolver] Vacuum proc - sweeping {targets.Count} tile(s), starting at {targets[0]}.");
+
+        Vector3 entryWorld = gridToWorld(-2, targets[0].y);
+        EventBus.Publish(new VacuumStartedEvent(entryWorld, targets.Count));
+
+        Vector3 from = entryWorld;
+        int collectedScore = 0;
+        int collected = 0;
+        int lastRow = targets[0].y;
+
+        for (int i = 0; i < targets.Count; i++)
+        {
+            var pos = targets[i];
+            var occ = grid[pos.x, pos.y].Occupant;
+            if (!IsVacuumEligible(occ)) continue; // defensive - nothing else runs mid-proc, but never collect something that's changed
+
+            Vector3 tileWorld = gridToWorld(pos.x, pos.y);
+            EventBus.Publish(new VacuumMoveEvent(from, tileWorld, travel));
+            yield return new WaitForSeconds(travel);
+
+            // The tile may have been displaced/cleared while we were driving over (it shouldn't be,
+            // but the wait above is a real yield) - re-check against the same Symbol instance.
+            if (grid[pos.x, pos.y].Occupant != occ) { from = tileWorld; continue; }
+
+            EventBus.Publish(new VacuumSuckEvent(tileWorld, suck, i, targets.Count));
+
+            var type = occ.Type;
+            EventBus.Publish(new SymbolMatchedEvent(type, pos));
+            collectedScore += ComputeMatchScore(type, chainCount);
+            collected++;
+
+            grid[pos.x, pos.y].Occupant = null;
+            var dying = occ;
+            dying.PlayMergeInto(tileWorld, () =>
+            {
+                dying.ResetVisualState();
+                symbolSpawner.Despawn(dying);
+            });
+
+            from = tileWorld;
+            lastRow = pos.y;
+            yield return new WaitForSeconds(suck);
+        }
+
+        if (collectedScore > 0) scoreTracker.AddScore(collectedScore);
+
+        EventBus.Publish(new VacuumFinishedEvent(from, gridToWorld(grid.Width + 1, lastRow), exit));
+        yield return new WaitForSeconds(exit);
+
+        Debug.Log($"[MatchResolver] Vacuum collected {collected}/{targets.Count} tile(s) for {collectedScore} points.");
     }
 
     /// <summary>Given one of a MatchGroup's own Lines (always axis-aligned and 3+ cells long - see
@@ -1117,6 +1325,7 @@ public class MatchResolver
         var effectType = EligibleRandomSpecialTypes[Random.Range(0, EligibleRandomSpecialTypes.Length)];
         var affected = new HashSet<Vector2Int>(specialEffectSystem.ComputeAffectedCells(effectType, origin, originSymbol.Type)) { origin };
 
+        ExpandSpecialChain(affected, new HashSet<Vector2Int>()); // real specials it hits go off too
         Debug.Log($"[MatchResolver] Grace-period bonus: {effectType} at {origin} - clearing {affected.Count} cell(s)");
 
         foreach (var pos in affected)
@@ -1179,6 +1388,7 @@ public class MatchResolver
 
             var affected = new HashSet<Vector2Int>(specialEffectSystem.ComputeAffectedCells(effectType, origin, originSymbol.Type)) { origin };
 
+            ExpandSpecialChain(affected, new HashSet<Vector2Int>()); // real specials it hits go off too
             Debug.Log($"[MatchResolver] Random gravity bonus: {effectType} at {origin} - clearing {affected.Count} cell(s)");
 
             foreach (var pos in affected)

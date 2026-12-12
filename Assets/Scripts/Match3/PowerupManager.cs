@@ -23,6 +23,11 @@ public class PowerupManager : MonoBehaviour
     [Tooltip("Add/remove/reweight entries on the asset itself - no code required.")]
     [SerializeField] private PowerupPoolConfig poolConfig;
 
+    [Tooltip("OFF (default): powerups are bought in the shop (ShopManager) and this component ignores " +
+             "StageCompletedEvent. ON: the old free pick-one-of-N flow, which auto-advances to the next " +
+             "stage - don't enable alongside MapManager, both would try to advance the run.")]
+    [SerializeField] private bool legacyPickOneFlow = false;
+
     private PowerupDefinition[] pendingOffer = System.Array.Empty<PowerupDefinition>();
 
     public IReadOnlyList<PowerupDefinition> PendingOffer => pendingOffer;
@@ -40,6 +45,8 @@ public class PowerupManager : MonoBehaviour
 
     private void HandleStageCompleted(StageCompletedEvent evt)
     {
+        if (!legacyPickOneFlow) return;
+
         pendingOffer = RollOffers(evt.StageIndex);
 
         if (pendingOffer.Length == 0)

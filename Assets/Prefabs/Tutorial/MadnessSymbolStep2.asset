@@ -14,9 +14,11 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TutorialStepDefinition
   id: 
   triggerType: 1
-  triggerState: 10
+  triggerState: 0
   onlyOnStageIndex: -1
   triggerMadnessSymbol: {fileID: 11400000, guid: b763b2e55a431e94c90c87c78ca9760d, type: 2}
   title: Damage Kebab
-  body: Deals damage to you when matched
+  body: "Takes <b>3 matches</b> to break, and costs you a <color=#E8424F>\u2665\_heart</color>
+    when it does.\nBreak it when you can spare one."
+  icon: {fileID: 0}
   showOnce: 1

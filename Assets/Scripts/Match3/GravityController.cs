@@ -47,10 +47,41 @@ public class GravityController
     /// </summary>
     public bool HolesBlockGravity { get; set; } = true;
 
+    /// <summary>
+    /// Full settle: vertical collapse+refill, then repeated diagonal-fill passes for any gap
+    /// trapped under a Blocker lock (see LockingSystem.IsGravityBlocker) until nothing more can
+    /// move. Freezing existing tiles is NOT done here any more - it used to roll after every
+    /// collapse (i.e. every cascade step), which multiplied the effective freeze rate by the
+    /// cascade length. Board now calls LockingSystem.TryFreezeExistingSymbols once per move.
+    /// </summary>
     public IEnumerator Collapse()
+    {
+        yield return CollapseVertical();
+
+        // Each pass strictly moves tiles downward, so this always terminates; the cap is just a
+        // safety net against a future bug turning it into an infinite loop.
+        int guard = grid.Width * grid.Height;
+        while (guard-- > 0)
+        {
+            var slide = DOTween.Sequence();
+            if (!TryDiagonalFillPass(slide))
+            {
+                slide.Kill();
+                break;
+            }
+            yield return slide.WaitForCompletion();
+            yield return CollapseVertical();
+        }
+    }
+
+    // Plain tiles spawned by the current refill pass - candidates for a queued Madness drop-in.
+    private readonly List<Symbol> refilledThisPass = new List<Symbol>();
+
+    private IEnumerator CollapseVertical()
     {
         var sequence = DOTween.Sequence();
         bool anyMovement = false;
+        refilledThisPass.Clear();
 
         for (int x = 0; x < grid.Width; x++)
         {
@@ -77,9 +108,102 @@ public class GravityController
             }
         }
 
-        if (anyMovement) yield return sequence.WaitForCompletion();
+        ApplyForcedMadnessDropIn();
 
-        lockingSystem.TryFreezeExistingSymbols();
+        if (anyMovement) yield return sequence.WaitForCompletion();
+        else sequence.Kill();
+    }
+
+    /// <summary>
+    /// If MadnessGoalSeeder queued a guaranteed Madness Symbol, turn one random tile of this refill
+    /// into it - before the fall animation plays, so it visibly drops in with the others.
+    /// </summary>
+    private void ApplyForcedMadnessDropIn()
+    {
+        if (refilledThisPass.Count == 0 || madnessSystem.PendingForcedRefillSpawns == 0) return;
+        var def = madnessSystem.TakeForcedRefillSpawn();
+        var instance = refilledThisPass[Random.Range(0, refilledThisPass.Count)];
+        var pos = instance.GridPosition;
+        instance.InitializeMadness(def);
+        madnessSystem.FireEffects(def.onSpawnedEffects, instance, pos, chainCount: 0);
+        Debug.Log($"[GravityController] Guaranteed Madness Symbol dropped in: '{def.name}' at ({pos.x},{pos.y})");
+        EventBus.Publish(new MadnessSymbolSpawnedEvent(def, pos));
+    }
+
+    /// <summary>The ascending active-y lists gravity works on for column x - the same split
+    /// Collapse uses (per segment when holes block gravity, whole column otherwise).</summary>
+    private List<List<int>> GetFallLists(int x)
+    {
+        var lists = new List<List<int>>();
+        if (HolesBlockGravity)
+        {
+            foreach (var (segStart, segEnd) in grid.GetActiveSegments(x))
+            {
+                var ys = new List<int>(segEnd - segStart + 1);
+                for (int y = segStart; y <= segEnd; y++) ys.Add(y);
+                lists.Add(ys);
+            }
+        }
+        else
+        {
+            var ys = grid.GetActiveYs(x);
+            if (ys.Count > 0) lists.Add(ys);
+        }
+        return lists;
+    }
+
+    /// <summary>
+    /// One diagonal-fill pass. A "starved" cell is an empty slot whose next slot up in its fall
+    /// list holds a Blocker lock - vertical gravity can never reach it. (After a vertical
+    /// collapse the empties under a blocker are always the contiguous run right beneath it, so
+    /// checking only the slot directly above the topmost empty is enough; each pass fills one
+    /// level and the following vertical collapse drops it further.) Gaps under board holes are
+    /// deliberately NOT starved cells - those pockets stay empty by design.
+    ///
+    /// Each starved cell pulls a movable tile from up-left or up-right (random preference),
+    /// never using the same source twice in one pass. Returns true if anything moved.
+    /// </summary>
+    private bool TryDiagonalFillPass(Sequence sequence)
+    {
+        var usedSources = new HashSet<Vector2Int>();
+        bool anyMoved = false;
+
+        for (int x = 0; x < grid.Width; x++)
+        {
+            foreach (var ys in GetFallLists(x))
+            {
+                for (int i = 0; i < ys.Count - 1; i++)
+                {
+                    int y = ys[i];
+                    if (!grid[x, y].IsEmpty) continue;
+
+                    var above = grid[x, ys[i + 1]].Occupant;
+                    if (above == null || !lockingSystem.IsGravityBlocker(above)) continue;
+
+                    int firstDx = Random.value < 0.5f ? -1 : 1;
+                    for (int k = 0; k < 2; k++)
+                    {
+                        int dx = k == 0 ? firstDx : -firstDx;
+                        var src = new Vector2Int(x + dx, y + 1);
+                        if (!grid.InBounds(src) || !grid.IsActive(src.x, src.y)) continue;
+                        if (usedSources.Contains(src)) continue;
+
+                        var occ = grid[src.x, src.y].Occupant;
+                        if (occ == null || lockingSystem.IsGravityBlocker(occ)) continue;
+
+                        grid[x, y].Occupant = occ;
+                        grid[src.x, src.y].Occupant = null;
+                        occ.GridPosition = new Vector2Int(x, y);
+                        sequence.Join(occ.FallTo(gridToWorld(x, y), fallDuration));
+                        usedSources.Add(src);
+                        anyMoved = true;
+                        break;
+                    }
+                }
+            }
+        }
+
+        return anyMoved;
     }
 
     /// <summary>
@@ -100,10 +224,11 @@ public class GravityController
 
             var occ = grid[x, y].Occupant;
 
-            if (occ.IsLocked && !lockingSystem.LockedTilesFallWithGravity)
+            if (lockingSystem.IsGravityBlocker(occ))
             {
-                // Locked/frozen tiles don't react to gravity - they stay exactly where they are
-                // and act as a floor for whatever's above them in this list.
+                // Blocker locks don't react to gravity - they stay exactly where they are and act
+                // as a floor for whatever's above them in this list. Any gap left beneath one is
+                // filled diagonally afterwards (see TryDiagonalFillPass).
                 writeIndex = i + 1;
                 continue;
             }
@@ -136,7 +261,7 @@ public class GravityController
             if (lockingSystem.ShouldSpawnFrozenTileOnRefill(x, y))
             {
                 var option = lockingSystem.PickWeightedLockOption();
-                if (option != null) instance.SetLock(option.layers, option.behavior, option.movesPerLayer);
+                if (option != null) instance.SetLock(option.layers, option.behavior, option.movesPerLayer, option.gravity);
             }
 
             if (madnessSystem.ShouldSpawnOnRefill())
@@ -150,6 +275,8 @@ public class GravityController
                     EventBus.Publish(new MadnessSymbolSpawnedEvent(madnessDef, new Vector2Int(x, y)));
                 }
             }
+
+            if (!instance.IsMadness && !instance.IsLocked) refilledThisPass.Add(instance);
 
             sequence.Join(instance.FallTo(gridToWorld(x, y), fallDuration));
             anyMovement = true;

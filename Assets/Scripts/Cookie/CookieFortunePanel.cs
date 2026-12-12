@@ -51,12 +51,12 @@ public class CookieFortunePanel : MonoBehaviour
             }
         }
 
-        if (root != null) root.SetActive(true);
+        if (root != null) UIAnim.SetActive(root, true);
     }
 
     private void HandleDismissClicked()
     {
-        if (root != null) root.SetActive(false);
+        if (root != null) UIAnim.SetActive(root, false);
 
         var callback = _onDismissed;
         _onDismissed = null;

@@ -14,9 +14,13 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TutorialStepDefinition
   id: 
   triggerType: 1
-  triggerState: 10
+  triggerState: 0
   onlyOnStageIndex: -1
   triggerMadnessSymbol: {fileID: 11400000, guid: aaf4a03a8d499f249af013bc07dae946, type: 2}
-  title: Color convert Kebab
-  body: This Symbol changes random tiles every move you make
+  title: Color Convert Kebab
+  body: 'Shuffles <b>7 random tiles</b> when it appears, after <b>every move</b>
+    you make, and when it breaks.
+
+    Takes <b>5 matches</b> to break.'
+  icon: {fileID: 0}
   showOnce: 1

@@ -75,12 +75,12 @@ public class RunSummaryPanel : MonoBehaviour
         if (damageTakenText != null) damageTakenText.text = $"Damage Taken: {data.DamageTaken}";
         if (longestChainText != null) longestChainText.text = $"Longest Chain: {data.LongestChain}";
         if (symbolsClearedText != null) symbolsClearedText.text = $"Symbols Cleared: {data.TotalSymbolsCleared}";
-        if (madnessSymbolsClearedText != null) madnessSymbolsClearedText.text = $"Madness Symbols Cleared: {data.MadnessSymbolsCleared}";
+        if (madnessSymbolsClearedText != null) madnessSymbolsClearedText.text = $"{GameTerms.MadnessSymbols} Cleared: {data.MadnessSymbolsCleared}";
         if (durationText != null) durationText.text = $"Time: {FormatDuration(data.RunDurationSeconds)}";
 
         PopulatePowerupIcons(data.PowerupsCollected);
 
-        if (root != null) root.SetActive(true);
+        if (root != null) UIAnim.SetActive(root, true);
     }
 
     private void PopulatePowerupIcons(IReadOnlyList<PowerupDefinition> powerups)
@@ -112,7 +112,7 @@ public class RunSummaryPanel : MonoBehaviour
 
     private void HandleDismissClicked()
     {
-        if (root != null) root.SetActive(false);
+        if (root != null) UIAnim.SetActive(root, false);
         OnDismissed?.Invoke();
     }
 }

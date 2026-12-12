@@ -1,0 +1,25 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 01586ab10518ebd479468ecccab8bcdb, type: 3}
+  m_Name: Tut_Madness_BombKebab
+  m_EditorClassIdentifier: Assembly-CSharp::TutorialStepDefinition
+  id: 
+  triggerType: 1
+  triggerState: 0
+  onlyOnStageIndex: -1
+  triggerMadnessSymbol: {fileID: 11400000, guid: 7f0e4e681e0821242ba41459563af3f9, type: 2}
+  title: Bomb Kebab
+  body: "The number on it is its <b>fuse</b>. Match it before the fuse runs out,
+    or it explodes for a <color=#E8424F>\u2665\_heart</color>.\nIt keeps ticking
+    until you do!"
+  icon: {fileID: 0}
+  showOnce: 1

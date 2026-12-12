@@ -1,14 +1,19 @@
 using System;
 using TMPro;
 using UnityEngine;
+using UnityEngine.UI;
 
 /// <summary>
 /// Dumb display piece for a single popup - knows nothing about queues or GameManager, just how
 /// to show a PopupRequest's content and report back when it's closed. PopupManager is the only
 /// thing that should call Show().
 ///
-/// Wires a single static button already placed in the scene (e.g. under ButtonParent) rather
-/// than instantiating one from a prefab - popups only ever have one button.
+/// Layout (built by Kiflo > Arrange UI): a dimmed full-screen backdrop (root) holding a card that
+/// sizes itself to its content - optional icon, small eyebrow label ("TIP  1/3"), title, divider,
+/// body text and one full-width button. Parts with nothing to show (no icon, no eyebrow) collapse.
+///
+/// Wires a single static button already placed in the scene (under ButtonParent) rather than
+/// instantiating one from a prefab - popups only ever have one button.
 /// </summary>
 public class PopupView : MonoBehaviour
 {
@@ -16,6 +21,14 @@ public class PopupView : MonoBehaviour
     [SerializeField] private TMP_Text titleText;
     [SerializeField] private TMP_Text bodyText;
     [SerializeField] private PopupButtonView button;
+
+    [Header("Optional")]
+    [SerializeField] private Image iconImage;
+    [SerializeField] private TMP_Text eyebrowText;
+
+    [Header("Button labels (used when a request has no custom button)")]
+    [SerializeField] private string nextLabel = "Next";
+    [SerializeField] private string doneLabel = "Got it!";
 
     private Action onClosedCallback;
 
@@ -31,14 +44,34 @@ public class PopupView : MonoBehaviour
         if (titleText != null) titleText.text = request.Title ?? string.Empty;
         if (bodyText != null) bodyText.text = request.Body ?? string.Empty;
 
-        var option = request.Button ?? new PopupButtonOption();
+        if (iconImage != null)
+        {
+            iconImage.sprite = request.Icon;
+            iconImage.gameObject.SetActive(request.Icon != null);
+        }
+
+        if (eyebrowText != null)
+        {
+            string eyebrow = request.Eyebrow ?? string.Empty;
+            if (request.PageCount > 1)
+                eyebrow = string.IsNullOrEmpty(eyebrow)
+                    ? $"{request.PageNumber}/{request.PageCount}"
+                    : $"{eyebrow}  ·  {request.PageNumber}/{request.PageCount}";
+            eyebrowText.text = eyebrow;
+            eyebrowText.gameObject.SetActive(!string.IsNullOrEmpty(eyebrow));
+        }
+
+        var option = request.Button ?? new PopupButtonOption
+        {
+            Label = request.PageNumber < request.PageCount ? nextLabel : doneLabel
+        };
 
         if (button == null)
             Debug.LogWarning("[PopupView] No button assigned - can't wire up the popup's button.");
         else
             button.Setup(option.Label, () => HandleButtonClicked(option));
 
-        if (root != null) root.SetActive(true);
+        if (root != null) UIAnim.SetActive(root, true);
     }
 
     private void HandleButtonClicked(PopupButtonOption option)
@@ -60,7 +93,7 @@ public class PopupView : MonoBehaviour
 
     private void Close()
     {
-        if (root != null) root.SetActive(false);
+        if (root != null) UIAnim.SetActive(root, false);
         var callback = onClosedCallback;
         onClosedCallback = null;
         callback?.Invoke();

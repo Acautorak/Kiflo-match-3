@@ -21,6 +21,12 @@ public class BoardShapeData
 
     public bool IsEmpty => mask == null || mask.Length == 0;
 
+    [Tooltip("Smaller boards (e.g. 6x8): the part of the grid that IS the board. Cells outside it are " +
+             "off the board entirely - no tiles, no blocked plates, no frame. Width/height 0 = the whole grid.")]
+    public int playAreaX, playAreaY, playAreaW, playAreaH;
+
+    public bool HasPlayArea => playAreaW > 0 && playAreaH > 0;
+
     /// <summary>Converts to the bool[,] GridModel.ApplyShape expects. Returns null (full
     /// rectangle) if this shape is empty.</summary>
     public bool[,] ToMask2D()

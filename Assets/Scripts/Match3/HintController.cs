@@ -105,15 +105,22 @@ public class HintController : MonoBehaviour
 
         hintA = board.Grid[from].Occupant;
         hintB = board.Grid[to].Occupant;
-        hintA?.PlayHintPulse(hintBurstLoops);
-        hintB?.PlayHintPulse(hintBurstLoops);
+        // Explicit != null, not ?. - ?. bypasses Unity's destroyed-object check.
+        if (hintA != null) hintA.PlayHintPulse(hintBurstLoops);
+        if (hintB != null) hintB.PlayHintPulse(hintBurstLoops);
         hintActive = true;
+        EventBus.Publish(new HintShownEvent(from, to, hintBurstLoops)); // MatchFX adds glow/ripple/swap-direction lights
+
     }
 
     private void ClearHint()
     {
-        hintA?.StopHintPulse();
-        hintB?.StopHintPulse();
+        if (hintActive) EventBus.Publish(new HintClearedEvent());
+        // The hinted tiles may have been destroyed since the hint was shown (e.g. Retry rebuilt
+        // the board). Unity's overloaded != null catches that; ?. does not and would throw
+        // MissingReferenceException inside StopHintPulse.
+        if (hintA != null) hintA.StopHintPulse();
+        if (hintB != null) hintB.StopHintPulse();
         hintA = null;
         hintB = null;
         hintActive = false;

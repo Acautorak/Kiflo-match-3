@@ -1,4 +1,4 @@
-2026-09-25 11:20:42
+2026-10-16 16:53:43
 052faaac586de48259a63d0c4782560b|Assets/InputSystem_Actions.inputactions
 25fc99da23bc3ce4e88a31707febf6c3|Assets/Prefabs/LuckyTicket/Damage.asset
 f20dc917bdb85ec4db53f875c67058e0|Assets/Prefabs/LuckyTicket/HealReward.asset
@@ -35,7 +35,9 @@ bdb355f6ec0f89649a8747d8b1faeccc|Assets/Scripts/Powerups/Green/GreenHealAmount.a
 e8a263fbdd351ef40bca5901aa9298d8|Assets/Scripts/Powerups/IgniteChance.asset
 d567c4b389cede14989ae80d005a332a|Assets/Scripts/Powerups/Lightning.asset
 cec10c38c9cab6c4c8169fe38b06e9b4|Assets/Scripts/Powerups/LockChance.asset
+8b736a8393d4b994ab2f0f41885dce2e|Assets/Scripts/Powerups/Magnet.asset
 ea0a028671e9c66448ba0d2c640d63c9|Assets/Scripts/Powerups/MaxHealth.asset
+ab10ec734c4b65142bc915023f7e8ee2|Assets/Scripts/Powerups/Meteor.asset
 665012a98d692d24da87b4b046faab79|Assets/Scripts/Powerups/Purple/PurpleHealAmount.asset
 757605dbf95a2e7409c2d302e6453502|Assets/Scripts/Powerups/Purple/PurpleHealChance.asset
 7d3b6b12749cd014aa980e749c69c727|Assets/Scripts/Powerups/RandomChance.asset
@@ -43,6 +45,7 @@ ea0a028671e9c66448ba0d2c640d63c9|Assets/Scripts/Powerups/MaxHealth.asset
 42c528e6a19bdf9498655810b1485beb|Assets/Scripts/Powerups/Red/RedHealChance.asset
 3ae7ad2630361374380b541ddce34968|Assets/Scripts/Powerups/ScoreMultiplier.asset
 1feb8aa3201f6e44ba5137c64e48ea61|Assets/Scripts/Powerups/Tension.asset
+cfdba049580828047ae2e7e11c4acf83|Assets/Scripts/Powerups/UFOI.asset
 e7b9ac5bf3cf8ac498e160a86d5b1d48|Assets/Scripts/Powerups/Yellow/YellowHealAmount.asset
 1e0bc49a9ae168a44b6f023574921856|Assets/Scripts/Powerups/Yellow/YellowHealChance.asset
 3078cbb8ee2a13946a6035da395b93ee|Assets/Scripts/Scratch Reward Pool.asset

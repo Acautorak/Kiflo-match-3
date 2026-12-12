@@ -185,7 +185,7 @@ public class UIManager : MonoBehaviour
                 goalText.text = $"Cascade Goal: clear {stageManager.CurrentGoalValue}+ in one cascade";
                 break;
             case StageGoalType.MadnessCleared:
-                goalText.text = $"Madness Goal: {stageManager.CurrentMadnessClearedCount}/{stageManager.CurrentGoalValue} cleared";
+                goalText.text = $"Clear {GameTerms.MadnessSymbols}: {stageManager.CurrentMadnessClearedCount}/{stageManager.CurrentGoalValue}";
                 break;
             case StageGoalType.SurviveNoDamage:
                 goalText.text = $"No-Damage Streak: {stageManager.CurrentNoDamageStreak}/{stageManager.CurrentGoalValue}";
@@ -220,10 +220,11 @@ public class UIManager : MonoBehaviour
     private void SetGameOverVisible(bool visible)
     {
         if (gameOverPanel != null)
-            gameOverPanel.SetActive(visible);
+            UIAnim.SetActive(gameOverPanel, visible);
 
-        if (newRunButton != null)
-            newRunButton.gameObject.SetActive(visible);
+        // Only switched on here - when hiding, it goes away with the panel's exit animation.
+        if (newRunButton != null && visible)
+            newRunButton.gameObject.SetActive(true);
     }
 
     /// <summary>True from the moment GameOverEvent fires until the reveal actually happens (see

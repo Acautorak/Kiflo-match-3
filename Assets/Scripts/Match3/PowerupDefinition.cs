@@ -14,6 +14,8 @@ public class PowerupDefinition : ScriptableObject
     public Sprite icon;
     [Tooltip("Weight in the random offer pool - higher shows up more often. Doesn't affect strength.")]
     [Min(0f)] public float weight = 1f;
+    [Tooltip("Shop price in coins at stage 0. ShopManager scales this up with depth.")]
+    [Min(0)] public int baseCost = 20;
 
     [Header("Effect - leave any at 0/default to skip it")]
     [Tooltip("Added to PlayerRunStats.RandomSpecialChanceBonus (boosts the gravity-bonus and grace-period special chance).")]
@@ -64,6 +66,15 @@ public class PowerupDefinition : ScriptableObject
              "always drops 1 meteor even with no powerups picked, so this only matters once " +
              "meteorShowerChanceBonus is > 0 and you want more than 1 meteor per proc.")]
     [Min(0)] public int meteorShowerCountBonus;
+    [Tooltip("Added to PlayerRunStats.VacuumChance (0-1 fraction) - the chance, rolled once per " +
+             "matched group, that a tiny vacuum drives across the board and sucks up loose tiles, " +
+             "collecting them like matched tiles (see MatchResolver.TriggerVacuum). Baseline 0, " +
+             "so this is what gives the player any chance at all.")]
+    [Range(0f, 1f)] public float vacuumChanceBonus;
+    [Tooltip("Added to PlayerRunStats.VacuumCount ON TOP OF its baseline of 3 - a proc always " +
+             "sucks up 3 tiles even with no powerups picked, so this only matters once " +
+             "vacuumChanceBonus is > 0 and you want more than 3 tiles per proc.")]
+    [Min(0)] public int vacuumCountBonus;
     [Tooltip("Added to PlayerRunStats.LockChanceReduction (reduces lock/freeze spawn chance).")]
     public float lockChanceReduction;
     [Tooltip("Added to PlayerRunStats.ScoreMultiplier (e.g. 0.1 = +10% score for the rest of the run).")]
@@ -118,6 +129,8 @@ public class PowerupDefinition : ScriptableObject
             stats.AddMagnetPulseHitCountBonus(magnetPulseHitCountBonus);
             stats.AddMeteorShowerChanceBonus(meteorShowerChanceBonus);
             stats.AddMeteorShowerCountBonus(meteorShowerCountBonus);
+            stats.AddVacuumChanceBonus(vacuumChanceBonus);
+            stats.AddVacuumCountBonus(vacuumCountBonus);
             stats.AddCombineOnMatchChanceBonus(combineOnMatchChanceBonus);
             stats.AddLockChanceReduction(lockChanceReduction);
             stats.AddScoreMultiplier(scoreMultiplierBonus);

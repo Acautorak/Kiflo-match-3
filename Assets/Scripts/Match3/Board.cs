@@ -97,6 +97,14 @@ public class Board : MonoBehaviour
     [Tooltip("How long Tension Spin's final landing tick takes, once the tumble ticks above finish.")]
     [Min(0.01f)] [SerializeField] private float tensionSpinLandingDuration = 0.3f;
 
+    [Header("Vacuum Powerup")]
+    [Tooltip("How long the vacuum takes to drive from one target tile to the next.")]
+    [Min(0.02f)] [SerializeField] private float vacuumTravelDuration = 0.2f;
+    [Tooltip("How long the vacuum pauses on each tile while it slurps it up.")]
+    [Min(0.02f)] [SerializeField] private float vacuumSuckDuration = 0.3f;
+    [Tooltip("How long the vacuum takes to drive off the board after its last tile, before the refill starts.")]
+    [Min(0.02f)] [SerializeField] private float vacuumExitDuration = 0.25f;
+
     [Header("Meteor Shower Powerup")]
     [Tooltip("How many cells above the top of the board a meteor's visible flight starts from.")]
     [Min(1f)] [SerializeField] private float meteorShowerSkyHeight = 8f;
@@ -114,15 +122,19 @@ public class Board : MonoBehaviour
     [Min(0f)] [SerializeField] private float magnetPulseHopDelay = 0.1f;
 
     [Header("Locking / Freezing")]
-    [Tooltip("If true, breaking a lock's final layer also clears/destroys the tile immediately " +
-             "(classic 'destroy to unlock' obstacle behavior). If false, the lock just falls away " +
-             "and the tile becomes a normal free tile, staying on the board.")]
+    [Tooltip("If true, breaking a lock's final layer WITH A MATCH/SPECIAL HIT also clears/destroys " +
+             "the tile immediately (classic 'destroy to unlock' obstacle behavior). If false, the lock " +
+             "just falls away and the tile becomes a normal free tile. Temporary locks that melt on " +
+             "their own always just free the tile.")]
     [SerializeField] private bool destroySymbolWhenUnlocked = true;
-    [Tooltip("If true, locked/frozen tiles obey gravity and can fall during collapse/refill. If false, they stay fixed and act as a floor.")]
+    [Tooltip("Default gravity for locks whose own Gravity is 'Board Default'. If true they fall during " +
+             "collapse/refill; if false they stay fixed as blockers and tiles slide in diagonally to fill " +
+             "the gap beneath them. Individual locks can override this (InitialLockPlacement / LockSpawnOption).")]
     [SerializeField] private bool lockedTilesFallWithGravity = false;
     [Tooltip("Controls whether frozen tiles can be introduced during refill.")]
     [SerializeField] private FrozenTileSpawnMode frozenTileSpawnMode = FrozenTileSpawnMode.None;
-    [Tooltip("If greater than 0, any newly spawned frozen tiles are only allowed in the bottom N rows of the board.")]
+    [Tooltip("If greater than 0, the bottom N rows roll for frozen tiles at the full Lock Spawn Chance; " +
+             "rows above roll at the reduced chance set by the multiplier below (0 there = bottom rows only).")]
     [SerializeField] private int frozenTileBottomRowCount = 0;
     [Tooltip("Multiplier applied to Lock Spawn Chance for rows outside the bottom-row priority band " +
              "(y >= Frozen Tile Bottom Row Count). 0 = never spawn/freeze outside the band, 1 = no " +
@@ -153,9 +165,9 @@ public class Board : MonoBehaviour
     [Tooltip("How far (world units) the spark's flight path bows away from a straight line - 0 flies straight, higher arcs more. Bows to a random side each flight. Only matters if Burning Spark Prefab is assigned.")]
     [Min(0f)] [SerializeField] private float burningSparkArcHeight = 0.75f;
 
-    [Header("Locking / Freezing - Auto Spawn On Refill (optional)")]
-    [Tooltip("If true, newly refilled tiles have a chance to spawn already locked, picked from Lock Spawn Options below.")]
-    [SerializeField] private bool spawnLocksOnRefill = false;
+    [Header("Locking / Freezing - Auto Spawn (optional)")]
+    [Tooltip("Chance per tile, used by Frozen Tile Spawn Mode (refills and/or freezing existing tiles) - " +
+             "picked from Lock Spawn Options below.")]
     [Range(0f, 1f)]
     [SerializeField] private float lockSpawnChance = 0.05f;
     [SerializeField] private LockSpawnOption[] lockSpawnOptions =
@@ -170,6 +182,10 @@ public class Board : MonoBehaviour
     [SerializeField] private bool spawnMadnessOnRefill = false;
     [Range(0f, 1f)]
     [SerializeField] private float madnessSpawnChance = 0.03f;
+    [Tooltip("Random spawns pause while this many are already on the board (0 = no cap). Guaranteed goal-stage ones ignore this.")]
+    [Min(0)] [SerializeField] private int maxNaturalOddballsOnBoard = 2;
+    [Tooltip("Moves that must pass after a random spawn before the next one can roll. Also applies from the start of each stage.")]
+    [Min(0)] [SerializeField] private int minMovesBetweenNaturalSpawns = 6;
     [Tooltip("Weighted pool of Madness Symbol definitions to draw from. Each entry's own `weight` field controls how often it's picked.")]
     [SerializeField] private MadnessSpawnOption[] madnessSpawnOptions;
     [Tooltip("If true, Madness Symbols act as wildcards during match detection - same as a Special " +
@@ -239,6 +255,23 @@ public class Board : MonoBehaviour
     public int Width => width;
     public int Height => height;
 
+    /// <summary>The part of the grid that is the board this stage (smaller boards, e.g. 6x8, sit in the
+    /// middle of the grid). Cells outside it are off the board. The whole grid for normal stages.</summary>
+    public RectInt PlayArea => playArea.width > 0 ? playArea : new RectInt(0, 0, width, height);
+    private RectInt playArea;
+    /// <summary>World offset that keeps a smaller play area centred where the full board sits.</summary>
+    private Vector2 playAreaOffset;
+
+    private void SetPlayArea(BoardShapeData shape)
+    {
+        playArea = shape != null && shape.HasPlayArea
+            ? new RectInt(shape.playAreaX, shape.playAreaY, shape.playAreaW, shape.playAreaH)
+            : new RectInt(0, 0, width, height);
+        var full = new Vector2((width - 1) * 0.5f, (height - 1) * 0.5f);
+        var area = new Vector2(playArea.x + (playArea.width - 1) * 0.5f, playArea.y + (playArea.height - 1) * 0.5f);
+        playAreaOffset = (full - area) * cellSize;
+    }
+
     private void Awake()
     {
         if (Instance != null && Instance != this)
@@ -265,7 +298,6 @@ public class Board : MonoBehaviour
             AllowSwappingLockedTiles = allowSwappingLockedTiles,
             ScorePerLockHit = scorePerLockHit,
             InitialLockPlacements = initialLockPlacements,
-            SpawnLocksOnRefill = spawnLocksOnRefill,
             LockSpawnChance = lockSpawnChance,
             LockSpawnOptions = lockSpawnOptions,
             FrozenTileSpawnMode = frozenTileSpawnMode,
@@ -277,6 +309,8 @@ public class Board : MonoBehaviour
             SpawnMadnessOnRefill = spawnMadnessOnRefill,
             MadnessSpawnChance = madnessSpawnChance,
             MadnessSpawnOptions = madnessSpawnOptions,
+            MaxNaturalOnBoard = maxNaturalOddballsOnBoard,
+            MinMovesBetweenNaturalSpawns = minMovesBetweenNaturalSpawns,
             TreatMadnessSymbolsAsWildcards = treatMadnessSymbolsAsWildcards,
             MadnessConvertHighlightStagger = madnessConvertHighlightStagger
         };
@@ -320,7 +354,10 @@ public class Board : MonoBehaviour
             MeteorShowerSkyHeight = meteorShowerSkyHeight,
             MeteorShowerFlightDuration = meteorShowerFlightDuration,
             MeteorShowerImpactTimeScale = meteorShowerImpactTimeScale,
-            MeteorShowerImpactPauseDuration = meteorShowerImpactPauseDuration
+            MeteorShowerImpactPauseDuration = meteorShowerImpactPauseDuration,
+            VacuumTravelDuration = vacuumTravelDuration,
+            VacuumSuckDuration = vacuumSuckDuration,
+            VacuumExitDuration = vacuumExitDuration
         };
 
         freeSpinsController = new FreeSpinsController(grid, symbolSpawner, matchResolver, gameManager, this, fallDuration, GridToWorld,
@@ -425,8 +462,11 @@ public class Board : MonoBehaviour
     /// it clears+repopulates too, which isn't wanted here since LoadFromSave does that itself
     /// from the save data.) Null/empty shape resets to a full rectangle.
     /// </summary>
-    public void ApplyBoardShape(BoardShapeData shape) =>
+    public void ApplyBoardShape(BoardShapeData shape)
+    {
         grid.ApplyShape(shape != null && !shape.IsEmpty ? shape.ToMask2D() : null);
+        SetPlayArea(shape);
+    }
 
     #region Setup
 
@@ -474,11 +514,13 @@ public class Board : MonoBehaviour
     {
         ClearBoard();
         ApplyStageRules(stage);
+        madnessSystem?.ResetNaturalSpawnCooldown();
 
         var shapeSource = proceduralShape != null && !proceduralShape.IsEmpty
             ? proceduralShape
             : stage != null ? stage.shape : null;
         grid.ApplyShape(shapeSource != null && !shapeSource.IsEmpty ? shapeSource.ToMask2D() : null);
+        SetPlayArea(shapeSource);
 
         PopulateBoard(proceduralLockPlacements);
         hasLoadedSavedState = false;
@@ -554,12 +596,16 @@ public class Board : MonoBehaviour
 
         allowNonMatchingSwaps = stage.allowNonMatchingSwaps;
         matchResolver.EnableRandomSpecialOnGravity = stage.enableRandomSpecialOnGravity;
-        lockingSystem.SpawnLocksOnRefill = stage.spawnLocksOnRefill;
         lockingSystem.DestroySymbolWhenUnlocked = stage.destroySymbolWhenUnlocked;
         lockingSystem.LockedTilesFallWithGravity = stage.lockedTilesFallWithGravity;
         gravityController.HolesBlockGravity = stage.holesBlockGravity;
         lockingSystem.FrozenTileSpawnMode = stage.frozenTileSpawnMode;
         lockingSystem.FrozenTileBottomRowCount = stage.frozenTileBottomRowCount;
+        // Procedural stages carry StageGenerationConfig's pool, so mid-stage frozen tiles use the
+        // same Falls/Blocker mix as the initial placements. Hand-authored stages fall back to Board's.
+        lockingSystem.LockSpawnOptions = stage.lockSpawnOptions != null && stage.lockSpawnOptions.Length > 0
+            ? stage.lockSpawnOptions
+            : lockSpawnOptions;
         matchResolver.MaxConsecutiveRandomTriggers = stage.maxConsecutiveRandomTriggers;
 
         // Player-run modifiers (from powerups picked between stages) shift the stage's baseline
@@ -591,6 +637,32 @@ public class Board : MonoBehaviour
 
     public List<Vector2Int> RandomizeSymbolColors(int count, Vector2Int? excludePosition = null, bool guaranteeColorChange = true) =>
         madnessSystem.RandomizeSymbolColors(count, excludePosition, guaranteeColorChange);
+
+    /// <summary>
+    /// Turns the plain tile at `pos` into a Madness Symbol of `definition`, in place - the same
+    /// steps a refill spawn takes (see GravityController.Collapse): initialize it, fire its spawn
+    /// effects, publish MadnessSymbolSpawnedEvent (so tutorials etc. react as usual). Returns the
+    /// symbol, or null if the cell isn't eligible (hole, empty, locked, special, burning, or
+    /// already a Madness Symbol). Used by BossStageController's Kebab Rain.
+    /// </summary>
+    /// <summary>Makes one tile of the next refill fall in as `definition` (see MadnessGoalSeeder).</summary>
+    public void QueueMadnessDropIn(MadnessSymbolDefinition definition) => madnessSystem?.QueueForcedRefillSpawn(definition);
+    public int PendingMadnessDropIns => madnessSystem != null ? madnessSystem.PendingForcedRefillSpawns : 0;
+    public void ClearQueuedMadnessDropIns() => madnessSystem?.ClearForcedRefillSpawns();
+
+    public Symbol MakeMadnessSymbolAt(Vector2Int pos, MadnessSymbolDefinition definition)
+    {
+        if (definition == null || pos.x < 0 || pos.y < 0 || pos.x >= width || pos.y >= height) return null;
+        if (!grid.IsActive(pos)) return null;
+        var symbol = grid.RawGrid[pos.x, pos.y].Occupant;
+        if (symbol == null || symbol.IsMadness || symbol.Special != SpecialType.None || symbol.IsBurning) return null;
+        if (IsCellLocked(pos.x, pos.y)) return null;
+
+        symbol.InitializeMadness(definition);
+        madnessSystem.FireEffects(definition.onSpawnedEffects, symbol, pos, chainCount: 0);
+        EventBus.Publish(new MadnessSymbolSpawnedEvent(definition, pos));
+        return symbol;
+    }
 
     /// <summary>
     /// Runs exactly one Free Spins reel spin (reroll every column, land, guarantee a match, resolve
@@ -658,7 +730,7 @@ public class Board : MonoBehaviour
     }
 
     private Vector3 GridToWorld(int x, int y) =>
-        new Vector3(origin.x + x * cellSize, origin.y + y * cellSize, 0f);
+        new Vector3(origin.x + playAreaOffset.x + x * cellSize, origin.y + playAreaOffset.y + y * cellSize, 0f);
 
     /// <summary>Public accessor for grid-to-world conversion (used by UI/VFX systems like
     /// SpecialSymbolEventRelay's combo popup, which need it but sit outside Board itself).</summary>
@@ -717,13 +789,16 @@ public class Board : MonoBehaviour
         ConsumeStageClearGraceMove();
         yield return matchResolver.TryRandomSpecialOnGraceMove();
 
-        // This swap counts as an accepted player move - every Temporary lock on the board
-        // melts one layer, and every burning tile's countdown ticks down, regardless of whether
-        // this move itself was actually matched.
-        bool locksDestroyedThisMove = lockingSystem.MeltAllTemporaryLocks();
+        // Snapshot which tiles carry a Temporary lock right now - they're the ones this move ticks
+        // (below, after resolution). Locks that only appear during this move's cascade (frozen
+        // refills) start counting from the NEXT move instead of losing a tick instantly.
+        var temporaryLocksAtMoveStart = lockingSystem.CollectTemporaryLockedSymbols();
+
+        // This swap counts as an accepted player move - every burning tile's countdown ticks
+        // down, regardless of whether this move itself was actually matched.
         bool tilesBurntOutThisMove = burningSystem.TickAllBurningTiles();
 
-        if (locksDestroyedThisMove || tilesBurntOutThisMove)
+        if (tilesBurntOutThisMove)
         {
             if (ShouldSkipRefillGeneration() || stageClearPendingAfterResolution)
             {
@@ -738,6 +813,22 @@ public class Board : MonoBehaviour
 
         if (matchGroups.Count > 0)
             yield return ResolveMatches(matchGroups);
+
+        // Temporary locks melt AFTER the player's match has resolved. Melting first used to let a
+        // tile the player had just matched melt + vanish, gravity would shift the column, and the
+        // player's match could fall apart before it was ever scored. Melting only frees tiles now
+        // (never destroys them), but a freed blocker can still fall / let its gap refill, so
+        // settle gravity and rescan if anything fully unlocked.
+        bool locksFreedThisMove = lockingSystem.MeltAllTemporaryLocks(temporaryLocksAtMoveStart);
+        if (locksFreedThisMove && !isStageClearing)
+        {
+            if (!ShouldSkipRefillGeneration() && !stageClearPendingAfterResolution)
+                yield return gravityController.Collapse();
+
+            var postMeltMatches = MatchFinder.FindMatchGroups(grid.RawGrid, width, height, madnessSystem.TreatMadnessSymbolsAsWildcards);
+            if (postMeltMatches.Count > 0)
+                yield return ResolveMatches(postMeltMatches);
+        }
 
         if (stageClearPendingAfterResolution && !isStageClearing)
         {
@@ -766,6 +857,11 @@ public class Board : MonoBehaviour
         // a lucky roll.
         graceMoveController?.RollForNextMove();
 
+        // FreezeExistingBottomRows / Both: one freeze roll per accepted move, on the settled board.
+        // (This used to run inside every gravity collapse, so each cascade step rolled again.)
+        if (!isStageClearing && !stageClearPendingAfterResolution)
+            lockingSystem.TryFreezeExistingSymbols();
+
         isBusy = false;
         RestoreGameManagerRestingState();
     }
@@ -779,6 +875,7 @@ public class Board : MonoBehaviour
         // StageManager's now-redundant-but-harmless WasGraceMove check - still see that a move
         // happened.
         if (!wasGraceMove) moveCount++;
+        madnessSystem?.NotifyPlayerMove();
         EventBus.Publish(new PlayerMoveEvent(moveCount, wasGraceMove));
     }
 

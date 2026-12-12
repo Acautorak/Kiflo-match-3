@@ -16,7 +16,7 @@ public class LuckyScratchIntroPopup : MonoBehaviour
 
     public void Show(Action onDismissed)
     {
-        if (visualRoot != null) visualRoot.SetActive(true);
+        if (visualRoot != null) UIAnim.SetActive(visualRoot, true);
         // TODO: wire this up to your real "ticket incoming!" banner / tap-to-continue button.
         // For now it dismisses immediately so the feature isn't blocked while this is unstyled -
         // call Dismiss(onDismissed) from a button's onClick instead, once you have one.
@@ -25,7 +25,7 @@ public class LuckyScratchIntroPopup : MonoBehaviour
 
     public void Dismiss(Action onDismissed)
     {
-        if (visualRoot != null) visualRoot.SetActive(false);
+        if (visualRoot != null) UIAnim.SetActive(visualRoot, false);
         onDismissed?.Invoke();
     }
 }

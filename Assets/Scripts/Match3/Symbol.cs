@@ -114,7 +114,14 @@ public class Symbol : MonoBehaviour
     public LockBehavior LockBehaviorMode { get; private set; } = LockBehavior.None;
     public int MovesPerLayer { get; private set; }
     public int MovesUntilNextAutoUnlock { get; private set; }
+    /// <summary>Per-lock gravity override - see LockGravity and LockingSystem.IsGravityBlocker.</summary>
+    public LockGravity LockGravityMode { get; private set; } = LockGravity.BoardDefault;
     public bool IsLocked => LockLayers > 0;
+    /// <summary>True if this tile is locked AND stays put under gravity (resolving BoardDefault
+    /// against the active board's setting) - drives the blocker look of the lock frame.</summary>
+    public bool IsGravityBlockerLock => IsLocked &&
+        (LockGravityMode == LockGravity.Blocker ||
+         (LockGravityMode == LockGravity.BoardDefault && !LockingSystem.CurrentBoardDefaultLocksFall));
 
     public MadnessSymbolDefinition MadnessDefinition { get; private set; }
     public int MadnessMovesSurvived { get; private set; }
@@ -177,20 +184,24 @@ public class Symbol : MonoBehaviour
     }
 
     /// <summary>Applies a fresh lock. movesPerLayer only matters for LockBehavior.Temporary.</summary>
-    public void SetLock(int layers, LockBehavior behavior, int movesPerLayer = 3)
+    public void SetLock(int layers, LockBehavior behavior, int movesPerLayer = 3,
+        LockGravity gravity = LockGravity.BoardDefault)
     {
         LockLayers = Mathf.Max(0, layers);
         LockBehaviorMode = LockLayers > 0 ? behavior : LockBehavior.None;
+        LockGravityMode = LockLayers > 0 ? gravity : LockGravity.BoardDefault;
         MovesPerLayer = Mathf.Max(1, movesPerLayer);
         MovesUntilNextAutoUnlock = MovesPerLayer;
         UpdateLockVisual();
     }
 
     /// <summary>Restores an exact lock state (used by SaveSystem to preserve the auto-unlock countdown).</summary>
-    public void RestoreLockState(int layers, LockBehavior behavior, int movesPerLayer, int movesUntilNextAutoUnlock)
+    public void RestoreLockState(int layers, LockBehavior behavior, int movesPerLayer, int movesUntilNextAutoUnlock,
+        LockGravity gravity = LockGravity.BoardDefault)
     {
         LockLayers = Mathf.Max(0, layers);
         LockBehaviorMode = LockLayers > 0 ? behavior : LockBehavior.None;
+        LockGravityMode = LockLayers > 0 ? gravity : LockGravity.BoardDefault;
         MovesPerLayer = Mathf.Max(1, movesPerLayer);
         MovesUntilNextAutoUnlock = movesUntilNextAutoUnlock;
         UpdateLockVisual();
@@ -204,6 +215,7 @@ public class Symbol : MonoBehaviour
         if (LockLayers <= 0)
         {
             LockBehaviorMode = LockBehavior.None;
+            LockGravityMode = LockGravity.BoardDefault;
         }
         else if (LockBehaviorMode == LockBehavior.Temporary)
         {
@@ -379,8 +391,118 @@ public class Symbol : MonoBehaviour
         if (sprite != null) spriteRenderer.sprite = sprite;
     }
 
+    [Header("Lock Frame (animated, created at runtime)")]
+    [Tooltip("Draws an animated frame around frozen tiles: icy blue for tiles that fall, gold " +
+             "marquee with chasing bulbs for blockers. Uses Resources/LockFrame.mat (shader " +
+             "Match3/LockFrame) unless an override material is assigned. No prefab setup needed.")]
+    [SerializeField] private bool showLockFrame = true;
+    [SerializeField] private Material lockFrameMaterialOverride;
+    [Tooltip("Tile size in this symbol's local units. 0 = measure it from the symbol sprite.")]
+    [Min(0f)] [SerializeField] private float lockFrameTileSize = 0f;
+    [Tooltip("Sorting order added on top of the symbol sprite / ice overlay, so the frame draws over both.")]
+    [SerializeField] private int lockFrameSortingOffset = 2;
+    [Tooltip("Frame style for locks that stay put (blockers): 2 = downward funnel, 1 = gold marquee " +
+             "with chasing bulbs (the old blocker look). Tiles that fall always use the icy frame.")]
+    [Range(1, 2)] [SerializeField] private int blockerFrameStyle = 2;
+
+    private const float LockFrameQuadScale = 1.25f; // quad is bigger than the tile so the glow has room
+    private static readonly int LockFrameModeId = Shader.PropertyToID("_Mode");
+    private static readonly int LockFrameLayersId = Shader.PropertyToID("_Layers");
+    private static readonly int LockFrameSeedId = Shader.PropertyToID("_Seed");
+    private static Material sharedLockFrameMaterial;
+    private static bool lockFrameMaterialLookedUp;
+    private static Sprite lockFrameSprite;
+    private SpriteRenderer lockFrameRenderer;
+    private MaterialPropertyBlock lockFrameBlock;
+    private float lockFrameSeed;
+
+    private void UpdateLockFrame()
+    {
+        if (!showLockFrame || !IsLocked)
+        {
+            if (lockFrameRenderer != null) lockFrameRenderer.gameObject.SetActive(false);
+            return;
+        }
+
+        if (lockFrameRenderer == null && !CreateLockFrame()) return;
+
+        lockFrameRenderer.gameObject.SetActive(true);
+        if (spriteRenderer != null)
+        {
+            int baseOrder = spriteRenderer.sortingOrder;
+            if (lockOverlayRenderer != null) baseOrder = Mathf.Max(baseOrder, lockOverlayRenderer.sortingOrder);
+            lockFrameRenderer.sortingLayerID = spriteRenderer.sortingLayerID;
+            lockFrameRenderer.sortingOrder = baseOrder + lockFrameSortingOffset;
+        }
+
+        lockFrameBlock ??= new MaterialPropertyBlock();
+        lockFrameRenderer.GetPropertyBlock(lockFrameBlock);
+        lockFrameBlock.SetFloat(LockFrameModeId, IsGravityBlockerLock ? blockerFrameStyle : 0f);
+        lockFrameBlock.SetFloat(LockFrameLayersId, LockLayers);
+        lockFrameBlock.SetFloat(LockFrameSeedId, lockFrameSeed);
+        lockFrameRenderer.SetPropertyBlock(lockFrameBlock);
+    }
+
+    private bool CreateLockFrame()
+    {
+        var material = lockFrameMaterialOverride != null ? lockFrameMaterialOverride : GetSharedLockFrameMaterial();
+        if (material == null) return false;
+
+        if (lockFrameSprite == null)
+        {
+            var tex = new Texture2D(4, 4, TextureFormat.RGBA32, false) { name = "LockFrameWhite" };
+            var white = new Color32[16];
+            for (int i = 0; i < white.Length; i++) white[i] = new Color32(255, 255, 255, 255);
+            tex.SetPixels32(white);
+            tex.Apply();
+            lockFrameSprite = Sprite.Create(tex, new Rect(0, 0, 4, 4), new Vector2(0.5f, 0.5f), 4f); // 1x1 unit
+        }
+
+        var go = new GameObject("LockFrame");
+        go.transform.SetParent(transform, false);
+        go.transform.localPosition = new Vector3(0f, 0f, -0.01f);
+        float size = (lockFrameTileSize > 0f ? lockFrameTileSize : MeasureTileSize()) * LockFrameQuadScale;
+        go.transform.localScale = new Vector3(size, size, 1f);
+
+        lockFrameRenderer = go.AddComponent<SpriteRenderer>();
+        lockFrameRenderer.sprite = lockFrameSprite;
+        lockFrameRenderer.sharedMaterial = material;
+        lockFrameSeed = Random.value;
+        return true;
+    }
+
+    /// <summary>Symbol sprite's size in this transform's local units (child scale accounted for).</summary>
+    private float MeasureTileSize()
+    {
+        if (spriteRenderer == null || spriteRenderer.sprite == null) return 1f;
+        Vector3 s = spriteRenderer.sprite.bounds.size;
+        Vector3 childScale = spriteRenderer.transform.lossyScale;
+        Vector3 ownScale = transform.lossyScale;
+        float x = ownScale.x != 0f ? s.x * childScale.x / ownScale.x : s.x;
+        float y = ownScale.y != 0f ? s.y * childScale.y / ownScale.y : s.y;
+        float size = Mathf.Max(Mathf.Abs(x), Mathf.Abs(y));
+        return size > 0.0001f ? size : 1f;
+    }
+
+    private static Material GetSharedLockFrameMaterial()
+    {
+        if (sharedLockFrameMaterial != null || lockFrameMaterialLookedUp) return sharedLockFrameMaterial;
+        lockFrameMaterialLookedUp = true;
+
+        sharedLockFrameMaterial = Resources.Load<Material>("LockFrame");
+        if (sharedLockFrameMaterial == null)
+        {
+            var shader = Shader.Find("Match3/LockFrame");
+            if (shader != null) sharedLockFrameMaterial = new Material(shader) { name = "LockFrame (runtime)" };
+        }
+        if (sharedLockFrameMaterial == null)
+            Debug.LogWarning("[Symbol] LockFrame material/shader not found (expected Resources/LockFrame.mat) - lock frames disabled.");
+        return sharedLockFrameMaterial;
+    }
+
     private void UpdateLockVisual()
     {
+        UpdateLockFrame();
         if (lockOverlay == null) return;
 
         // Core behavior: just wake it up or put it back to sleep.

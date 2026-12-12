@@ -80,6 +80,12 @@ public class DiscoDanceDiscoManager : MonoBehaviour
     /// singleton rather than an event, same pattern as Board.Instance/FreeSpinsManager.Instance
     /// elsewhere in the project.</summary>
     public int CollectMultiplier => IsActive ? Mathf.Max(1, collectMultiplier) : 1;
+    /// <summary>Configured event length and score multiplier (for HUD display - see DiscoHud).</summary>
+    public float Duration => duration;
+    public float ScoreMultiplier => scoreMultiplier;
+    /// <summary>Seconds left in the running event (0 when not running).</summary>
+    public float RemainingTime => IsActive && eventStartTime >= 0f ? Mathf.Max(0f, duration - (Time.time - eventStartTime)) : 0f;
+    private float eventStartTime = -1f;
 
     private Coroutine lightsRoutine;
     private Coroutine timerRoutine;
@@ -154,6 +160,7 @@ public class DiscoDanceDiscoManager : MonoBehaviour
     {
         if (!IsActive) return; // something could have ended the event while the popup was showing
 
+        eventStartTime = Time.time;
         OnEventStarted?.Invoke();
         EventBus.Publish(new FeatureModeStartedEvent(FeatureId));
 
@@ -237,6 +244,6 @@ public class DiscoDanceDiscoManager : MonoBehaviour
     {
         if (group == null) return;
         foreach (var go in group)
-            if (go != null) go.SetActive(active);
+            if (go != null) UIAnim.SetActive(go, active); // animates panels that have a UIPanelTween
     }
 }

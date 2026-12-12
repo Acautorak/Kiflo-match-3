@@ -22,6 +22,8 @@ public class LuckyScratchPanel : MonoBehaviour
     private ScratchSurface scratchSurface;
 
     public ScratchRewardDefinition AssignedReward { get; private set; }
+    /// <summary>This panel's foil (safe to read before Awake has run).</summary>
+    public ScratchSurface Surface => scratchSurface != null ? scratchSurface : (scratchSurface = GetComponent<ScratchSurface>());
     public bool IsRevealed => scratchSurface != null && scratchSurface.IsRevealed;
 
     /// <summary>Raised once this panel is fully scratched - passes itself so the manager can read AssignedReward.</summary>
@@ -29,8 +31,7 @@ public class LuckyScratchPanel : MonoBehaviour
 
     private void Awake()
     {
-        scratchSurface = GetComponent<ScratchSurface>();
-        scratchSurface.OnFullyRevealed += HandleFullyRevealed;
+        Surface.OnFullyRevealed += HandleFullyRevealed;
     }
 
     private void OnDestroy()
@@ -44,7 +45,7 @@ public class LuckyScratchPanel : MonoBehaviour
     public void Setup(ScratchRewardDefinition reward)
     {
         AssignedReward = reward;
-        scratchSurface.ResetSurface();
+        Surface.ResetSurface();
 
         if (rewardIcon != null)
         {
@@ -56,7 +57,7 @@ public class LuckyScratchPanel : MonoBehaviour
     }
 
     /// <summary>Skip button / timeout path - see LuckyScratchTicketManager.RevealAllRemaining.</summary>
-    public void ForceReveal() => scratchSurface.RevealFully();
+    public void ForceReveal() => Surface.RevealFully();
 
     private void HandleFullyRevealed()
     {

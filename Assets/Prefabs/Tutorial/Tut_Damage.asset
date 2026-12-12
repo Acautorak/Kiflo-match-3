@@ -1,0 +1,25 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 01586ab10518ebd479468ecccab8bcdb, type: 3}
+  m_Name: Tut_Damage
+  m_EditorClassIdentifier: Assembly-CSharp::TutorialStepDefinition
+  id: 
+  triggerType: 5
+  triggerState: 0
+  onlyOnStageIndex: -1
+  triggerMadnessSymbol: {fileID: 0}
+  title: Ouch!
+  body: "You lost a <color=#E8424F>\u2665\_heart</color>. Swaps that don't match
+    and some Oddballs cost hearts.\nHearts <b>carry over between stages</b>, so play
+    carefully."
+  icon: {fileID: 0}
+  showOnce: 1

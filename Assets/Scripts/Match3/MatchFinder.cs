@@ -86,7 +86,13 @@ public static class MatchFinder
             foreach (var p in lines[i]) group.Cells.Add(p);
         }
 
-        return byRoot.Values.ToList();
+        // A group made ENTIRELY of locked tiles is ignored: nothing the player did formed it
+        // (locked tiles can't be swapped), and since a lock hit counts as cascade progress it
+        // would otherwise re-match every rescan and chew through all its own layers in one go.
+        // Locked tiles still take hits whenever a group includes at least one free tile.
+        return byRoot.Values
+            .Where(g => g.Cells.Any(p => grid[p.x, p.y].Occupant != null && !grid[p.x, p.y].Occupant.IsLocked))
+            .ToList();
     }
 
     /// <summary>

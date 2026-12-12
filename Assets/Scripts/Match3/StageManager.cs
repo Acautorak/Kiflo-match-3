@@ -29,6 +29,10 @@ public class StageManager : MonoBehaviour
     private readonly List<InitialLockPlacement[]> generatedLockPlacements = new List<InitialLockPlacement[]>();
     private readonly List<BoardShapeData> generatedShapes = new List<BoardShapeData>();
 
+    /// <summary>Set by AdvanceToNextStage(shapeOverride) for the NEXT StartStage call only - a preset
+    /// board shape chosen by the map node. Consumed (cleared) inside StartStage.</summary>
+    private BoardShapeData pendingShapeOverride;
+
     private int currentStageIndex = -1;
     private StageDefinition currentStage;
     private bool isTransitioning;
@@ -46,6 +50,16 @@ public class StageManager : MonoBehaviour
 
     public int CurrentStageIndex => currentStageIndex;
     public int RunSeed => runSeed;
+    public StageGenerationConfig GenerationConfig => generationConfig;
+
+    /// <summary>Fits a hand-made layout to this board's size (null = full rectangle). See
+    /// ProceduralStageGenerator.FitShape.</summary>
+    public BoardShapeData FitShapeToBoard(BoardShapeData shape) =>
+        board != null ? ProceduralStageGenerator.FitShape(shape, board.Width, board.Height) : null;
+
+    /// <summary>A smaller board (size, e.g. 6x8) centred in the grid, optionally with a special layout.</summary>
+    public BoardShapeData FitCompactShape(BoardShapeData layout, Vector2Int size) =>
+        board != null ? ProceduralStageGenerator.FitCompactShape(layout, size.x, size.y, board.Width, board.Height) : null;
     public bool IsAwaitingPowerupSelection => isAwaitingPowerupSelection;
 
     /// <summary>The full generated definition for the stage currently in play - read-only from the outside.</summary>
@@ -165,9 +179,15 @@ public class StageManager : MonoBehaviour
             // correct either way - but without this, GridModel's active mask stays "full
             // rectangle" and GravityController would treat what should be disconnected segments
             // as one tall column, misbehaving on the very next match.
+            // The map file is keyed by run seed; this also tells us whether the stage being resumed
+            // was on a preset shape (generated stages come back via GetShape as before).
+            if (MapManager.Instance != null) MapManager.Instance.EnsureMap(runSeed);
+
             if (board != null)
             {
-                board.ApplyBoardShape(GetShape(currentStageIndex));
+                BoardShapeData restoredShape = null;
+                if (MapManager.Instance != null) MapManager.Instance.TryGetCurrentStageShape(out restoredShape);
+                board.ApplyBoardShape(restoredShape ?? GetShape(currentStageIndex));
                 board.InitializeBoard();
             }
             return;
@@ -175,6 +195,8 @@ public class StageManager : MonoBehaviour
 
         if (runSeed == 0)
             runSeed = GenerateRandomSeed();
+
+        if (MapManager.Instance != null) MapManager.Instance.EnsureMap(runSeed);
 
         // No valid save - StartStage(0) below calls board.ResetForStage(), which populates
         // a fresh board itself, so Board never needs InitializeBoard() in this path.
@@ -220,14 +242,13 @@ public class StageManager : MonoBehaviour
         {
             int depth = generatedStages.Count;
 
-            // Shape first - lock placement generation takes the resulting mask so locks never
-            // land on a hole (see GenerateInitialLockPlacements' shapeMask param).
-            var shape = ProceduralStageGenerator.GenerateShape(depth, runSeed, generationConfig, boardWidth, boardHeight);
-            generatedShapes.Add(shape);
+            // Normal stages are always a full rectangle (null shape). Special layouts come from the
+            // map node instead (pendingShapeOverride in StartStage, see MapManager.ResolveShape).
+            generatedShapes.Add(null);
 
             generatedStages.Add(ProceduralStageGenerator.GenerateStage(depth, runSeed, generationConfig));
             generatedLockPlacements.Add(ProceduralStageGenerator.GenerateInitialLockPlacements(
-                depth, runSeed, generationConfig, boardWidth, boardHeight, shape?.ToMask2D()));
+                depth, runSeed, generationConfig, boardWidth, boardHeight, null));
         }
     }
 
@@ -313,13 +334,31 @@ public class StageManager : MonoBehaviour
             gameManager.SetState(GameManager.GameplayState.Idle);
 
         if (board != null)
-            board.ResetForStage(currentStage, GetLockPlacements(index), GetShape(index));
+        {
+            var shapeOverride = pendingShapeOverride;
+            pendingShapeOverride = null;
+
+            if (shapeOverride != null && !shapeOverride.IsEmpty)
+            {
+                // Map node picked a preset shape - regenerate lock placements against ITS mask so
+                // locks never land on a hole (the cached placements were built for the generated shape).
+                var locks = ProceduralStageGenerator.GenerateInitialLockPlacements(
+                    index, runSeed, generationConfig, board.Width, board.Height, shapeOverride.ToMask2D());
+                board.ResetForStage(currentStage, locks, shapeOverride);
+            }
+            else
+            {
+                board.ResetForStage(currentStage, GetLockPlacements(index), GetShape(index));
+            }
+        }
 
         EventBus.Publish(new StageStartedEvent(currentStageIndex, currentStage));
         Debug.Log($"[StageManager] Started stage {currentStageIndex + 1}: {currentStage?.name}");
     }
 
-    public void AdvanceToNextStage()
+    /// <param name="shapeOverride">Optional preset board shape for the next stage (chosen by the map
+    /// node, see MapManager.SelectNode). Null = use the procedurally generated shape as before.</param>
+    public void AdvanceToNextStage(BoardShapeData shapeOverride = null)
     {
         if (!HasStagesConfigured()) return;
         if (currentStageIndex < 0) return;
@@ -329,6 +368,7 @@ public class StageManager : MonoBehaviour
             board.ClearBoard();
 
         isAwaitingPowerupSelection = false;
+        pendingShapeOverride = shapeOverride;
         StartStage(currentStageIndex + 1);
     }
 
@@ -341,6 +381,8 @@ public class StageManager : MonoBehaviour
         }
 
         runSeed = GenerateRandomSeed();
+        pendingShapeOverride = null;
+        if (MapManager.Instance != null) MapManager.Instance.GenerateNewMap(runSeed);
         generatedStages.Clear();
         generatedLockPlacements.Clear();
         generatedShapes.Clear();

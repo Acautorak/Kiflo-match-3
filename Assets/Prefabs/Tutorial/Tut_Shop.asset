@@ -1,0 +1,25 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 01586ab10518ebd479468ecccab8bcdb, type: 3}
+  m_Name: Tut_Shop
+  m_EditorClassIdentifier: Assembly-CSharp::TutorialStepDefinition
+  id: 
+  triggerType: 4
+  triggerState: 0
+  onlyOnStageIndex: -1
+  triggerMadnessSymbol: {fileID: 0}
+  title: The shop
+  body: "Spend <color=#FFD250>\u25CF\_coins</color> on powerups that last the <b>whole
+    run</b>.\nEach offer has limited stock and gets pricier with every copy. Don't
+    like what you see? <b>Reroll</b>."
+  icon: {fileID: 0}
+  showOnce: 1
