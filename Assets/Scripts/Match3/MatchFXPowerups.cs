@@ -19,7 +19,7 @@ using UnityEngine.UI;
 ///   moves, a burst as it leaves.
 /// - Tension Spin: gold sparkles racing along the spinning row/column, then a gold blast across it.
 /// - Ignite: a flame burst with embers rising off the tile.
-/// - Combine: sparks converging into the surviving tile, then a gold pop.
+/// - Combine / Magnet / Lightning: kept to their core visualizers (glows behind the tiles), plus shake.
 /// The bigger procs also get a callout ("CHAIN LIGHTNING!", "METEOR SHOWER!"...) that slams in
 /// over the board in the gold title style. Everything runs on unscaled time.
 /// </summary>
@@ -91,33 +91,12 @@ public partial class MatchFX
 
     // ------------------------------------------------------------------ Chain Lightning
 
-    private void OnLightningStarted(ChainLightningStartedEvent evt)
-    {
-        var p = Cell(evt.Origin);
-        Emit(glow, p, 2, Color.Lerp(lightningColor, Color.white, 0.4f), 0f, 0f, 1.6f, 2.2f, 0.3f, 0.4f);
-        Emit(rings, p, 1, lightningColor, 0f, 0f, 1.6f, 1.6f, 0.35f, 0.35f);
-        Emit(sparks, p, 14, Color.white, 2f, 5f, 0.12f, 0.24f, 0.25f, 0.45f);
-        Callout(chainLightningText, lightningColor);
-    }
+    private void OnLightningStarted(ChainLightningStartedEvent evt) => Callout(chainLightningText, lightningColor);
 
     private void OnLightningArc(ChainLightningArcEvent evt)
     {
-        Vector3 a = evt.FromWorld, b = evt.ToWorld;
+        // The ChainLightningVisualizer draws the bolt and the glow behind each struck tile; we only add the shake.
         bool last = evt.HopIndex >= evt.TotalPlannedHits - 1;
-
-        // Plasma beads along the bolt (the visualizer's line stays as the core).
-        int beads = Mathf.Max(3, Mathf.RoundToInt(Vector3.Distance(a, b) * 3f));
-        for (int i = 0; i <= beads; i++)
-        {
-            var p = Vector3.Lerp(a, b, i / (float)beads) + (Vector3)(Random.insideUnitCircle * 0.12f);
-            Emit(glow, p, 1, lightningColor, 0f, 0.3f, 0.35f, 0.55f, 0.12f, 0.2f);
-            if (Random.value < 0.5f) Emit(sparks, p, 1, Color.white, 1f, 3f, 0.08f, 0.16f, 0.15f, 0.3f);
-        }
-
-        // Crackling hit on the target.
-        Emit(glow, b, 1, Color.white, 0f, 0f, 1.2f, 1.4f, 0.2f, 0.25f);
-        Emit(rings, b, 1, lightningColor, 0f, 0f, last ? 2.2f : 1.2f, last ? 2.2f : 1.2f, 0.3f, 0.3f);
-        Emit(sparks, b, last ? 22 : 10, lightningColor, 2f, last ? 6f : 4f, 0.1f, 0.22f, 0.25f, 0.5f);
         Shake(last ? 0.22f : 0.08f, last ? 0.14f : 0.05f);
     }
 
@@ -150,16 +129,7 @@ public partial class MatchFX
 
     private void OnMagnetFlight(MagnetPulseFlightEvent evt)
     {
-        var to = evt.ToWorld;
-        StartCoroutine(Trail(evt.FromWorld, to, evt.Duration, (p, k) =>
-        {
-            Emit(glow, p, 1, magnetColor, 0f, 0.1f, 0.45f, 0.6f, 0.15f, 0.25f);
-            if (Random.value < 0.4f) Emit(sparks, p, 1, Color.white, 0.5f, 1.5f, 0.08f, 0.14f, 0.2f, 0.35f);
-        }, () =>
-        {
-            Emit(rings, to, 1, magnetColor, 0f, 0f, 1.3f, 1.3f, 0.3f, 0.3f);
-            Emit(sparks, to, 10, magnetColor, 1.5f, 3.5f, 0.1f, 0.2f, 0.3f, 0.5f);
-        }));
+        // Kept simple on purpose: MagnetPulseVisualizer draws the magnet, trail and glow.
     }
 
     // ------------------------------------------------------------------ UFO (Vacuum)
@@ -255,30 +225,7 @@ public partial class MatchFX
 
     private void OnCombine(CombineTriggeredEvent evt)
     {
-        var p = Cell(evt.SurvivorPosition);
-        int n = Mathf.Max(1, Mathf.RoundToInt((8 + evt.CellsCombined * 2) * density));
-        for (int i = 0; i < n; i++)
-        {
-            float a = Random.Range(0f, Mathf.PI * 2f);
-            var dir = new Vector2(Mathf.Cos(a), Mathf.Sin(a));
-            float r = Random.Range(1f, 1.8f), life = 0.3f;
-            sparks.Emit(new ParticleSystem.EmitParams
-            {
-                position = p + (Vector3)(dir * r),
-                velocity = (Vector3)(-dir * r / life),
-                startColor = Random.value < 0.7f ? Gold : Color.white,
-                startSize = Random.Range(0.12f, 0.24f),
-                startLifetime = life,
-                rotation = Random.Range(0f, 360f),
-                angularVelocity = Random.Range(-300f, 300f)
-            }, 1);
-        }
-        StartCoroutine(Delayed(0.28f, () =>
-        {
-            Emit(glow, p, 1, Gold, 0f, 0f, 1.6f, 1.9f, 0.3f, 0.35f);
-            Emit(rings, p, 1, Gold, 0f, 0f, 1.4f + evt.CellsCombined * 0.1f, 1.4f + evt.CellsCombined * 0.1f, 0.35f, 0.35f);
-            Emit(sparks, p, 14, Gold, 2f, 4.5f, 0.12f, 0.24f, 0.3f, 0.55f);
-        }));
+        // Kept simple on purpose: IgniteCombineVisualizer draws the gold glow behind the tile.
     }
 
     // ------------------------------------------------------------------ helpers

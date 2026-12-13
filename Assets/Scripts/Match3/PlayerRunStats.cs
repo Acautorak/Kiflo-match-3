@@ -74,6 +74,101 @@ public class PlayerRunStats : MonoBehaviour
              "EXTRA tiles a single Vacuum proc sucks up, beyond the 3 it collects with zero " +
              "powerups picked. Only matters if vacuumChanceBonus is > 0.")]
     [SerializeField] private int vacuumCountBonus = 0;
+
+    [Header("Storm family (see StormSystem)")]
+    [Tooltip("Static Charge: tiles charged next to where each Chain Lightning proc struck.")]
+    [SerializeField] private int staticChargePerProcBonus = 0;
+    [Tooltip("Static Charge: random tiles charged at the start of every stage.")]
+    [SerializeField] private int staticChargeAtStageStartBonus = 0;
+    [Tooltip("Overload: chance (0-1) per lightning hit to fork into a new short chain.")]
+    [SerializeField] private float overloadForkChanceBonus = 0f;
+    [Tooltip("Overload: hits in each fork.")]
+    [SerializeField] private int overloadForkHitsBonus = 0;
+    [Tooltip("Overload: how many times forks can fork again (1 = forks don't fork).")]
+    [SerializeField] private int overloadForkDepthBonus = 0;
+    [Tooltip("Lightning Rod: > 0 = bolts strike frozen tiles first.")]
+    [SerializeField] private int lightningTargetsFrozenBonus = 0;
+    [Tooltip("Lightning Rod: extra ice layers a bolt chips off a frozen tile (the tile always survives the hit).")]
+    [SerializeField] private int lightningExtraIceDamageBonus = 0;
+    [Tooltip("Lightning Rod: > 0 = a tile a bolt breaks out of the ice becomes charged.")]
+    [SerializeField] private int lightningThawChargesBonus = 0;
+    [Tooltip("Capacitor: lightning hits needed to supercharge a tile. 0 = no Capacitor. Lv1 sets it, " +
+             "later levels lower it (negative bonuses).")]
+    [SerializeField] private int capacitorThresholdBonus = 0;
+
+    [Header("Pyro family (see BurningSystem / PlayerHealth)")]
+    [Tooltip("Wildfire: chance (0-1) that a tile burning out sets fire to tiles next to it.")]
+    [SerializeField] private float wildfireChanceBonus = 0f;
+    [Tooltip("Wildfire: how many neighbours one burn-out can set alight.")]
+    [SerializeField] private int wildfireSpreadBonus = 0;
+    [Tooltip("Thaw: 1 = burning tiles melt ice off the 4 tiles beside them each move, 2 = all 8 around them.")]
+    [SerializeField] private int thawRangeBonus = 0;
+    [Tooltip("Thaw: > 0 = a tile Thaw melts free catches fire.")]
+    [SerializeField] private int thawIgnitesBonus = 0;
+    [Tooltip("Kindling: coins earned per tile that burns out.")]
+    [SerializeField] private int kindlingCoinsBonus = 0;
+    [Tooltip("Kindling: extra score per tile that burns out.")]
+    [SerializeField] private int kindlingScoreBonus = 0;
+    [Tooltip("Phoenix: revives per run (a hit that would kill you leaves you alive instead).")]
+    [SerializeField] private int phoenixChargesBonus = 0;
+    [Tooltip("Phoenix: HP you come back with (at least 1).")]
+    [SerializeField] private int phoenixReviveHealthBonus = 0;
+    [Tooltip("Phoenix: tiles set on fire when you rise.")]
+    [SerializeField] private int phoenixFireTilesBonus = 0;
+    [Tooltip("Phoenix revives already used this run (runtime, saved).")]
+    [SerializeField] private int phoenixUsed = 0;
+
+    [Header("Vitality family (see PlayerHealth / Board / SymbolSpawner)")]
+    [Tooltip("Thick Skin: swaps that make no match that cost no HP, per stage.")]
+    [SerializeField] private int thickSkinBlocksBonus = 0;
+    [Tooltip("Second Wind: lethal hits survived per stage.")]
+    [SerializeField] private int secondWindChargesBonus = 0;
+    [Tooltip("Second Wind: HP you are left with (at least 1).")]
+    [SerializeField] private int secondWindHealthBonus = 0;
+    [Tooltip("Overheal: coins per HP healed past full health.")]
+    [SerializeField] private int overhealCoinsBonus = 0;
+    [Tooltip("Overheal: score per HP healed past full health.")]
+    [SerializeField] private int overhealScoreBonus = 0;
+    [Tooltip("Favorite Color: chance (0-1) a new tile is the colour of your best Heart.")]
+    [SerializeField] private float favoriteColorChanceBonus = 0f;
+    // Per-stage uses (runtime only - reset on StageStartedEvent, not saved).
+    private int thickSkinUsedThisStage;
+    private int secondWindUsedThisStage;
+
+    [Header("Fortune family (see CellModifierSystem / MatchResolver / CurrencyManager)")]
+    [Tooltip("Hot Spots: chance (0-1) per matched group to frame its cells with a x2 multiplier.")]
+    [SerializeField] private float hotSpotChanceBonus = 0f;
+    [Tooltip("Hot Spots: > 0 = frames double when raised (x2, x4, x8, x16) instead of +1 up to x5.")]
+    [SerializeField] private int hotSpotDoublingBonus = 0;
+    [Tooltip("Jackpot: > 0 = a Tension Spin landing 3+ of one colour frames those cells.")]
+    [SerializeField] private int jackpotFramesBonus = 0;
+    [Tooltip("Jackpot: added to the x2 that Jackpot frames start at.")]
+    [SerializeField] private int jackpotStartBonus = 0;
+    [Tooltip("Loaded Reel: chance (0-1) each tile entering a Tension Spin copies the line's most common colour.")]
+    [SerializeField] private float loadedReelChanceBonus = 0f;
+    [Tooltip("Lucky Streak: extra score share per proc in the same move (0.1 = +10% per proc).")]
+    [SerializeField] private float luckyStreakBonus = 0f;
+    [Tooltip("High Roller: max interest coins per stage clear (1 coin per 10 held).")]
+    [SerializeField] private int highRollerCapBonus = 0;
+
+    [Header("Cosmic family (see MatchResolver: meteors, vacuum, combine)")]
+    [Tooltip("Crater: > 0 = meteors smash 3x3 squares instead of 2x2.")]
+    [SerializeField] private int craterSizeBonus = 0;
+    [Tooltip("Crater: tiles around each impact set on fire.")]
+    [SerializeField] private int craterIgniteBonus = 0;
+    [Tooltip("Mothership: > 0 = the UFO goes for special tiles first and sets them off.")]
+    [SerializeField] private int mothershipTargetsSpecialsBonus = 0;
+    [Tooltip("Mothership: > 0 = each UFO trip leaves a Row or Column clear on the board.")]
+    [SerializeField] private int mothershipDropsSpecialBonus = 0;
+    [Tooltip("Fusion Core: > 0 = combining 4+ tiles makes a special (4: line clear, 5+: bomb).")]
+    [SerializeField] private int fusionCoreBonus = 0;
+    [Tooltip("Fusion Core: chance (0-1) that combining 3 tiles makes a line clear.")]
+    [SerializeField] private float fusionTripleChanceBonus = 0f;
+    [Tooltip("Fusion Core: > 0 = combining 5+ tiles makes a Color clear instead of a bomb.")]
+    [SerializeField] private int fusionColorClearBonus = 0;
+    [Tooltip("Event Horizon: share (0-1) of the Madness meter each Cosmic proc fills.")]
+    [SerializeField] private float eventHorizonFillBonus = 0f;
+
     [SerializeField] private float scoreMultiplier = 1f;
     [SerializeField] private int bonusGraceMoves = 0;
     [SerializeField] private int kebabTapDamageBonus = 0;
@@ -100,6 +195,46 @@ public class PlayerRunStats : MonoBehaviour
     }
 
     [SerializeField] private List<ColorBonus> colorBonuses = new List<ColorBonus>();
+
+    /// <summary>Owned level of one leveled powerup this run, keyed by its asset name.</summary>
+    [System.Serializable]
+    public struct PowerupLevelEntry
+    {
+        public string id;
+        public int level;
+    }
+
+    [Tooltip("Owned level per powerup this run (runtime-only, saved with the run).")]
+    [SerializeField] private List<PowerupLevelEntry> powerupLevels = new List<PowerupLevelEntry>();
+
+    public IReadOnlyList<PowerupLevelEntry> PowerupLevels => powerupLevels;
+
+    /// <summary>How many levels of `powerup` the player owns this run (0 = not owned).</summary>
+    public int GetPowerupLevel(PowerupDefinition powerup)
+    {
+        if (powerup == null) return 0;
+        string id = powerup.name;
+        for (int i = 0; i < powerupLevels.Count; i++)
+            if (powerupLevels[i].id == id) return powerupLevels[i].level;
+        return 0;
+    }
+
+    /// <summary>Records the owned level of `powerup`. Called by PowerupDefinition.ApplyNextLevel - it
+    /// doesn't apply any effect itself.</summary>
+    public void SetPowerupLevel(PowerupDefinition powerup, int level)
+    {
+        if (powerup == null) return;
+        string id = powerup.name;
+        for (int i = 0; i < powerupLevels.Count; i++)
+        {
+            if (powerupLevels[i].id != id) continue;
+            powerupLevels[i] = new PowerupLevelEntry { id = id, level = Mathf.Max(0, level) };
+            EventBus.Publish(new PlayerStatsChangedEvent(this));
+            return;
+        }
+        powerupLevels.Add(new PowerupLevelEntry { id = id, level = Mathf.Max(0, level) });
+        EventBus.Publish(new PlayerStatsChangedEvent(this));
+    }
 
     /// <summary>How many times AddScoreMultiplier has been called this run - diagnostic only, logged alongside it.</summary>
     private int scoreMultiplierApplyCount = 0;
@@ -151,6 +286,106 @@ public class PlayerRunStats : MonoBehaviour
 
     /// <summary>Total tiles a Vacuum proc sucks up: the baseline above plus every powerup's vacuumCountBonus.</summary>
     public int VacuumCount => Mathf.Max(0, BaseVacuumCount + vacuumCountBonus);
+
+    // --- Storm family (see StormSystem / PowerupEffect's Storm fields)
+    public int StaticChargePerProc => Mathf.Max(0, staticChargePerProcBonus);
+    public int StaticChargeAtStageStart => Mathf.Max(0, staticChargeAtStageStartBonus);
+    public float OverloadForkChance => Mathf.Clamp(overloadForkChanceBonus, 0f, 0.9f);
+    public int OverloadForkHits => Mathf.Max(0, overloadForkHitsBonus);
+    public int OverloadForkDepth => Mathf.Clamp(overloadForkDepthBonus, 0, 3);
+    public bool LightningTargetsFrozen => lightningTargetsFrozenBonus > 0;
+    public int LightningExtraIceDamage => Mathf.Max(0, lightningExtraIceDamageBonus);
+    public bool LightningThawCharges => lightningThawChargesBonus > 0;
+    /// <summary>Lightning hits per Capacitor supercharge; 0 = no Capacitor. Never below 3 once owned.</summary>
+    public int CapacitorThreshold => capacitorThresholdBonus > 0 ? Mathf.Max(3, capacitorThresholdBonus) : 0;
+
+    // --- Pyro family (see BurningSystem / PlayerHealth / PowerupEffect's Pyro fields)
+    public float WildfireChance => Mathf.Clamp(wildfireChanceBonus, 0f, 0.95f);
+    public int WildfireSpread => Mathf.Max(0, wildfireSpreadBonus);
+    public int ThawRange => Mathf.Clamp(thawRangeBonus, 0, 2);
+    public bool ThawIgnites => thawIgnitesBonus > 0;
+    public int KindlingCoins => Mathf.Max(0, kindlingCoinsBonus);
+    public int KindlingScore => Mathf.Max(0, kindlingScoreBonus);
+    public int PhoenixChargesLeft => Mathf.Max(0, phoenixChargesBonus - phoenixUsed);
+
+    // --- Vitality family (see PlayerHealth / Board / SymbolSpawner)
+    public int ThickSkinBlocks => Mathf.Max(0, thickSkinBlocksBonus);
+    public int OverhealCoinsPerHp => Mathf.Max(0, overhealCoinsBonus);
+    public int OverhealScorePerHp => Mathf.Max(0, overhealScoreBonus);
+
+    /// <summary>Thick Skin: spends one of this stage's free no-match swaps, if any are left.</summary>
+    public bool TryThickSkin()
+    {
+        if (thickSkinUsedThisStage >= ThickSkinBlocks) return false;
+        thickSkinUsedThisStage++;
+        return true;
+    }
+
+    /// <summary>Second Wind: spends one of this stage's lethal-hit saves, if any are left.</summary>
+    public bool TrySecondWind(out int healthAfter)
+    {
+        healthAfter = Mathf.Max(1, secondWindHealthBonus);
+        if (secondWindUsedThisStage >= Mathf.Max(0, secondWindChargesBonus)) return false;
+        secondWindUsedThisStage++;
+        return true;
+    }
+
+    /// <summary>Favorite Color: the colour of your best Heart (highest heal chance) and the chance
+    /// a new tile takes it. False if no Favorite Color or no Heart.</summary>
+    public bool TryGetFavoriteColor(out SymbolType color, out float chance)
+    {
+        color = default;
+        chance = Mathf.Clamp(favoriteColorChanceBonus, 0f, 0.6f);
+        if (chance <= 0f) return false;
+        float best = 0f;
+        foreach (var cb in colorBonuses)
+            if (cb.healChancePerMatch > best) { best = cb.healChancePerMatch; color = cb.color; }
+        return best > 0f;
+    }
+
+    private void OnEnable() => EventBus.Subscribe<StageStartedEvent>(HandleStageStarted);
+    private void OnDisable() => EventBus.Unsubscribe<StageStartedEvent>(HandleStageStarted);
+
+    private void HandleStageStarted(StageStartedEvent evt)
+    {
+        thickSkinUsedThisStage = 0;
+        secondWindUsedThisStage = 0;
+    }
+
+    // --- Fortune family (see CellModifierSystem / MatchResolver / CurrencyManager)
+    public float HotSpotChance => Mathf.Clamp(hotSpotChanceBonus, 0f, 0.9f);
+    public bool HotSpotDoubling => hotSpotDoublingBonus > 0;
+    public bool JackpotFrames => jackpotFramesBonus > 0;
+    /// <summary>Multiplier Jackpot frames start at (x2 + levels).</summary>
+    public int JackpotStartMultiplier => 2 + Mathf.Max(0, jackpotStartBonus);
+    public float LoadedReelChance => Mathf.Clamp(loadedReelChanceBonus, 0f, 0.9f);
+    public float LuckyStreakPerProc => Mathf.Clamp(luckyStreakBonus, 0f, 1f);
+    public int HighRollerCap => Mathf.Max(0, highRollerCapBonus);
+    /// <summary>High Roller: coins held per interest coin.</summary>
+    public const int HighRollerCoinsPerInterest = 10;
+
+    // --- Cosmic family (see MatchResolver / PowerupEffect's Cosmic fields)
+    /// <summary>Meteor impact square size: 2 normally, 3 with Crater.</summary>
+    public int MeteorSquareSize => craterSizeBonus > 0 ? 3 : 2;
+    public int CraterIgniteTiles => Mathf.Max(0, craterIgniteBonus);
+    public bool MothershipTargetsSpecials => mothershipTargetsSpecialsBonus > 0;
+    public bool MothershipDropsSpecial => mothershipDropsSpecialBonus > 0;
+    public bool FusionCore => fusionCoreBonus > 0;
+    public float FusionTripleChance => Mathf.Clamp01(fusionTripleChanceBonus);
+    public bool FusionColorClear => fusionColorClearBonus > 0;
+    public float EventHorizonFill => Mathf.Clamp(eventHorizonFillBonus, 0f, 0.5f);
+
+    /// <summary>Phoenix: spends one revive if any are left. PlayerHealth calls this when a hit would
+    /// bring HP to 0.</summary>
+    public bool TryConsumePhoenix(out int reviveHealth, out int fireTiles)
+    {
+        reviveHealth = Mathf.Max(1, phoenixReviveHealthBonus);
+        fireTiles = Mathf.Max(0, phoenixFireTilesBonus);
+        if (PhoenixChargesLeft <= 0) return false;
+        phoenixUsed++;
+        StatsChanged();
+        return true;
+    }
     /// <summary>Subtracted directly from a stage's lockSpawnChance (covers both lock spawn and frozen-tile rolls).</summary>
     public float LockChanceReduction => lockChanceReduction;
     /// <summary>Multiplies every scoreDelta before it's added to the board's score.</summary>
@@ -177,12 +412,55 @@ public class PlayerRunStats : MonoBehaviour
         meteorShowerCountBonus = 0;
         vacuumChanceBonus = 0f;
         vacuumCountBonus = 0;
+        staticChargePerProcBonus = 0;
+        staticChargeAtStageStartBonus = 0;
+        overloadForkChanceBonus = 0f;
+        overloadForkHitsBonus = 0;
+        overloadForkDepthBonus = 0;
+        lightningTargetsFrozenBonus = 0;
+        lightningExtraIceDamageBonus = 0;
+        lightningThawChargesBonus = 0;
+        capacitorThresholdBonus = 0;
+        wildfireChanceBonus = 0f;
+        wildfireSpreadBonus = 0;
+        thawRangeBonus = 0;
+        thawIgnitesBonus = 0;
+        kindlingCoinsBonus = 0;
+        kindlingScoreBonus = 0;
+        phoenixChargesBonus = 0;
+        phoenixReviveHealthBonus = 0;
+        phoenixFireTilesBonus = 0;
+        phoenixUsed = 0;
+        thickSkinBlocksBonus = 0;
+        secondWindChargesBonus = 0;
+        secondWindHealthBonus = 0;
+        overhealCoinsBonus = 0;
+        overhealScoreBonus = 0;
+        favoriteColorChanceBonus = 0f;
+        thickSkinUsedThisStage = 0;
+        secondWindUsedThisStage = 0;
+        hotSpotChanceBonus = 0f;
+        hotSpotDoublingBonus = 0;
+        jackpotFramesBonus = 0;
+        jackpotStartBonus = 0;
+        loadedReelChanceBonus = 0f;
+        luckyStreakBonus = 0f;
+        highRollerCapBonus = 0;
+        craterSizeBonus = 0;
+        craterIgniteBonus = 0;
+        mothershipTargetsSpecialsBonus = 0;
+        mothershipDropsSpecialBonus = 0;
+        fusionCoreBonus = 0;
+        fusionTripleChanceBonus = 0f;
+        fusionColorClearBonus = 0;
+        eventHorizonFillBonus = 0f;
         scoreMultiplier = 1f;
         bonusGraceMoves = 0;
         kebabTapDamageBonus = 0;
         graceMoveChanceBonus = 0f;
         scoreMultiplierApplyCount = 0;
         colorBonuses.Clear();
+        powerupLevels.Clear();
         EventBus.Publish(new PlayerStatsChangedEvent(this));
     }
 
@@ -269,6 +547,52 @@ public class PlayerRunStats : MonoBehaviour
         vacuumCountBonus = Mathf.Max(0, vacuumCountBonus + amount);
         EventBus.Publish(new PlayerStatsChangedEvent(this));
     }
+
+    // --- Storm family adders (one per field; all publish PlayerStatsChangedEvent)
+    public void AddStaticChargePerProc(int amount) { if (amount != 0) { staticChargePerProcBonus += amount; StatsChanged(); } }
+    public void AddStaticChargeAtStageStart(int amount) { if (amount != 0) { staticChargeAtStageStartBonus += amount; StatsChanged(); } }
+    public void AddOverloadForkChance(float amount) { if (amount != 0f) { overloadForkChanceBonus += amount; StatsChanged(); } }
+    public void AddOverloadForkHits(int amount) { if (amount != 0) { overloadForkHitsBonus += amount; StatsChanged(); } }
+    public void AddOverloadForkDepth(int amount) { if (amount != 0) { overloadForkDepthBonus += amount; StatsChanged(); } }
+    public void AddLightningTargetsFrozen(int amount) { if (amount != 0) { lightningTargetsFrozenBonus += amount; StatsChanged(); } }
+    public void AddLightningExtraIceDamage(int amount) { if (amount != 0) { lightningExtraIceDamageBonus += amount; StatsChanged(); } }
+    public void AddLightningThawCharges(int amount) { if (amount != 0) { lightningThawChargesBonus += amount; StatsChanged(); } }
+    public void AddCapacitorThreshold(int amount) { if (amount != 0) { capacitorThresholdBonus += amount; StatsChanged(); } }
+    // --- Pyro family adders
+    public void AddWildfireChance(float amount) { if (amount != 0f) { wildfireChanceBonus += amount; StatsChanged(); } }
+    public void AddWildfireSpread(int amount) { if (amount != 0) { wildfireSpreadBonus += amount; StatsChanged(); } }
+    public void AddThawRange(int amount) { if (amount != 0) { thawRangeBonus += amount; StatsChanged(); } }
+    public void AddThawIgnites(int amount) { if (amount != 0) { thawIgnitesBonus += amount; StatsChanged(); } }
+    public void AddKindlingCoins(int amount) { if (amount != 0) { kindlingCoinsBonus += amount; StatsChanged(); } }
+    public void AddKindlingScore(int amount) { if (amount != 0) { kindlingScoreBonus += amount; StatsChanged(); } }
+    public void AddPhoenixCharges(int amount) { if (amount != 0) { phoenixChargesBonus += amount; StatsChanged(); } }
+    public void AddPhoenixReviveHealth(int amount) { if (amount != 0) { phoenixReviveHealthBonus += amount; StatsChanged(); } }
+    public void AddPhoenixFireTiles(int amount) { if (amount != 0) { phoenixFireTilesBonus += amount; StatsChanged(); } }
+    // --- Vitality family adders
+    public void AddThickSkinBlocks(int amount) { if (amount != 0) { thickSkinBlocksBonus += amount; StatsChanged(); } }
+    public void AddSecondWindCharges(int amount) { if (amount != 0) { secondWindChargesBonus += amount; StatsChanged(); } }
+    public void AddSecondWindHealth(int amount) { if (amount != 0) { secondWindHealthBonus += amount; StatsChanged(); } }
+    public void AddOverhealCoins(int amount) { if (amount != 0) { overhealCoinsBonus += amount; StatsChanged(); } }
+    public void AddOverhealScore(int amount) { if (amount != 0) { overhealScoreBonus += amount; StatsChanged(); } }
+    public void AddFavoriteColorChance(float amount) { if (amount != 0f) { favoriteColorChanceBonus += amount; StatsChanged(); } }
+    // --- Fortune family adders
+    public void AddHotSpotChance(float amount) { if (amount != 0f) { hotSpotChanceBonus += amount; StatsChanged(); } }
+    public void AddHotSpotDoubling(int amount) { if (amount != 0) { hotSpotDoublingBonus += amount; StatsChanged(); } }
+    public void AddJackpotFrames(int amount) { if (amount != 0) { jackpotFramesBonus += amount; StatsChanged(); } }
+    public void AddJackpotStart(int amount) { if (amount != 0) { jackpotStartBonus += amount; StatsChanged(); } }
+    public void AddLoadedReelChance(float amount) { if (amount != 0f) { loadedReelChanceBonus += amount; StatsChanged(); } }
+    public void AddLuckyStreak(float amount) { if (amount != 0f) { luckyStreakBonus += amount; StatsChanged(); } }
+    public void AddHighRollerCap(int amount) { if (amount != 0) { highRollerCapBonus += amount; StatsChanged(); } }
+    // --- Cosmic family adders
+    public void AddCraterSize(int amount) { if (amount != 0) { craterSizeBonus += amount; StatsChanged(); } }
+    public void AddCraterIgnite(int amount) { if (amount != 0) { craterIgniteBonus += amount; StatsChanged(); } }
+    public void AddMothershipTargetsSpecials(int amount) { if (amount != 0) { mothershipTargetsSpecialsBonus += amount; StatsChanged(); } }
+    public void AddMothershipDropsSpecial(int amount) { if (amount != 0) { mothershipDropsSpecialBonus += amount; StatsChanged(); } }
+    public void AddFusionCore(int amount) { if (amount != 0) { fusionCoreBonus += amount; StatsChanged(); } }
+    public void AddFusionTripleChance(float amount) { if (amount != 0f) { fusionTripleChanceBonus += amount; StatsChanged(); } }
+    public void AddFusionColorClear(int amount) { if (amount != 0) { fusionColorClearBonus += amount; StatsChanged(); } }
+    public void AddEventHorizonFill(float amount) { if (amount != 0f) { eventHorizonFillBonus += amount; StatsChanged(); } }
+    private void StatsChanged() => EventBus.Publish(new PlayerStatsChangedEvent(this));
 
     public void AddLockChanceReduction(float amount)
     {
@@ -391,12 +715,56 @@ public class PlayerRunStats : MonoBehaviour
             meteorShowerCountBonus = meteorShowerCountBonus, // REQUIRES a matching field added to PlayerRunStatsSaveData - see note in RestoreFromSave
             vacuumChanceBonus = vacuumChanceBonus, // REQUIRES a matching field added to PlayerRunStatsSaveData - see note in RestoreFromSave
             vacuumCountBonus = vacuumCountBonus, // REQUIRES a matching field added to PlayerRunStatsSaveData - see note in RestoreFromSave
+            staticChargePerProcBonus = staticChargePerProcBonus,
+            staticChargeAtStageStartBonus = staticChargeAtStageStartBonus,
+            overloadForkChanceBonus = overloadForkChanceBonus,
+            overloadForkHitsBonus = overloadForkHitsBonus,
+            overloadForkDepthBonus = overloadForkDepthBonus,
+            lightningTargetsFrozenBonus = lightningTargetsFrozenBonus,
+            lightningExtraIceDamageBonus = lightningExtraIceDamageBonus,
+            lightningThawChargesBonus = lightningThawChargesBonus,
+            capacitorThresholdBonus = capacitorThresholdBonus,
+            wildfireChanceBonus = wildfireChanceBonus,
+            wildfireSpreadBonus = wildfireSpreadBonus,
+            thawRangeBonus = thawRangeBonus,
+            thawIgnitesBonus = thawIgnitesBonus,
+            kindlingCoinsBonus = kindlingCoinsBonus,
+            kindlingScoreBonus = kindlingScoreBonus,
+            phoenixChargesBonus = phoenixChargesBonus,
+            phoenixReviveHealthBonus = phoenixReviveHealthBonus,
+            phoenixFireTilesBonus = phoenixFireTilesBonus,
+            phoenixUsed = phoenixUsed,
+            thickSkinBlocksBonus = thickSkinBlocksBonus,
+            secondWindChargesBonus = secondWindChargesBonus,
+            secondWindHealthBonus = secondWindHealthBonus,
+            overhealCoinsBonus = overhealCoinsBonus,
+            overhealScoreBonus = overhealScoreBonus,
+            favoriteColorChanceBonus = favoriteColorChanceBonus,
+            hotSpotChanceBonus = hotSpotChanceBonus,
+            hotSpotDoublingBonus = hotSpotDoublingBonus,
+            jackpotFramesBonus = jackpotFramesBonus,
+            jackpotStartBonus = jackpotStartBonus,
+            loadedReelChanceBonus = loadedReelChanceBonus,
+            luckyStreakBonus = luckyStreakBonus,
+            highRollerCapBonus = highRollerCapBonus,
+            craterSizeBonus = craterSizeBonus,
+            craterIgniteBonus = craterIgniteBonus,
+            mothershipTargetsSpecialsBonus = mothershipTargetsSpecialsBonus,
+            mothershipDropsSpecialBonus = mothershipDropsSpecialBonus,
+            fusionCoreBonus = fusionCoreBonus,
+            fusionTripleChanceBonus = fusionTripleChanceBonus,
+            fusionColorClearBonus = fusionColorClearBonus,
+            eventHorizonFillBonus = eventHorizonFillBonus,
             scoreMultiplier = scoreMultiplier,
             bonusGraceMoves = bonusGraceMoves,
             kebabTapDamageBonus = kebabTapDamageBonus,
             graceMoveChanceBonus = graceMoveChanceBonus, // REQUIRES a matching field added to PlayerRunStatsSaveData - see note in RestoreFromSave
-            colorBonuses = new ColorBonusSaveData[colorBonuses.Count]
+            colorBonuses = new ColorBonusSaveData[colorBonuses.Count],
+            powerupLevels = new PowerupLevelSaveData[powerupLevels.Count]
         };
+
+        for (int i = 0; i < powerupLevels.Count; i++)
+            data.powerupLevels[i] = new PowerupLevelSaveData { id = powerupLevels[i].id, level = powerupLevels[i].level };
 
         for (int i = 0; i < colorBonuses.Count; i++)
         {
@@ -462,6 +830,51 @@ public class PlayerRunStats : MonoBehaviour
         // NOTE: same caveat - assumes PlayerRunStatsSaveData has a
         // `public int vacuumCountBonus;` field; add it there if it isn't already present.
         vacuumCountBonus = Mathf.Max(0, data.vacuumCountBonus);
+        // Storm family - older saves don't have these and read as 0, which is "not owned".
+        staticChargePerProcBonus = data.staticChargePerProcBonus;
+        staticChargeAtStageStartBonus = data.staticChargeAtStageStartBonus;
+        overloadForkChanceBonus = data.overloadForkChanceBonus;
+        overloadForkHitsBonus = data.overloadForkHitsBonus;
+        overloadForkDepthBonus = data.overloadForkDepthBonus;
+        lightningTargetsFrozenBonus = data.lightningTargetsFrozenBonus;
+        lightningExtraIceDamageBonus = data.lightningExtraIceDamageBonus;
+        lightningThawChargesBonus = data.lightningThawChargesBonus;
+        capacitorThresholdBonus = data.capacitorThresholdBonus;
+        // Pyro family - older saves read as 0 ("not owned").
+        wildfireChanceBonus = data.wildfireChanceBonus;
+        wildfireSpreadBonus = data.wildfireSpreadBonus;
+        thawRangeBonus = data.thawRangeBonus;
+        thawIgnitesBonus = data.thawIgnitesBonus;
+        kindlingCoinsBonus = data.kindlingCoinsBonus;
+        kindlingScoreBonus = data.kindlingScoreBonus;
+        phoenixChargesBonus = data.phoenixChargesBonus;
+        phoenixReviveHealthBonus = data.phoenixReviveHealthBonus;
+        phoenixFireTilesBonus = data.phoenixFireTilesBonus;
+        phoenixUsed = Mathf.Max(0, data.phoenixUsed);
+        // Vitality family - older saves read as 0 ("not owned").
+        thickSkinBlocksBonus = data.thickSkinBlocksBonus;
+        secondWindChargesBonus = data.secondWindChargesBonus;
+        secondWindHealthBonus = data.secondWindHealthBonus;
+        overhealCoinsBonus = data.overhealCoinsBonus;
+        overhealScoreBonus = data.overhealScoreBonus;
+        favoriteColorChanceBonus = data.favoriteColorChanceBonus;
+        // Fortune family - older saves read as 0 ("not owned").
+        hotSpotChanceBonus = data.hotSpotChanceBonus;
+        hotSpotDoublingBonus = data.hotSpotDoublingBonus;
+        jackpotFramesBonus = data.jackpotFramesBonus;
+        jackpotStartBonus = data.jackpotStartBonus;
+        loadedReelChanceBonus = data.loadedReelChanceBonus;
+        luckyStreakBonus = data.luckyStreakBonus;
+        highRollerCapBonus = data.highRollerCapBonus;
+        // Cosmic family - older saves read as 0 ("not owned").
+        craterSizeBonus = data.craterSizeBonus;
+        craterIgniteBonus = data.craterIgniteBonus;
+        mothershipTargetsSpecialsBonus = data.mothershipTargetsSpecialsBonus;
+        mothershipDropsSpecialBonus = data.mothershipDropsSpecialBonus;
+        fusionCoreBonus = data.fusionCoreBonus;
+        fusionTripleChanceBonus = data.fusionTripleChanceBonus;
+        fusionColorClearBonus = data.fusionColorClearBonus;
+        eventHorizonFillBonus = data.eventHorizonFillBonus;
         scoreMultiplier = Mathf.Max(0f, data.scoreMultiplier);
         bonusGraceMoves = Mathf.Max(0, data.bonusGraceMoves);
         kebabTapDamageBonus = Mathf.Max(0, data.kebabTapDamageBonus);
@@ -470,6 +883,14 @@ public class PlayerRunStats : MonoBehaviour
         // add the field there yourself if it isn't already present, or this won't compile.
         graceMoveChanceBonus = Mathf.Clamp01(data.graceMoveChanceBonus);
         scoreMultiplierApplyCount = 0; // fresh diagnostic count for this session, not part of the save
+
+        // Saves from before powerup levels existed have no powerupLevels - everything reads as
+        // unowned (Lv0), so the shop will offer Lv1 again. Stats themselves are restored as-is.
+        powerupLevels.Clear();
+        if (data.powerupLevels != null)
+            foreach (var pl in data.powerupLevels)
+                if (pl != null && !string.IsNullOrEmpty(pl.id))
+                    powerupLevels.Add(new PowerupLevelEntry { id = pl.id, level = Mathf.Max(0, pl.level) });
 
         colorBonuses.Clear();
         if (data.colorBonuses != null)
@@ -495,7 +916,8 @@ public class PlayerRunStats : MonoBehaviour
                   $"magnetPulseChanceBonus={magnetPulseChanceBonus}, magnetPulseHitCountBonus={magnetPulseHitCountBonus}, " +
                   $"meteorShowerChanceBonus={meteorShowerChanceBonus}, meteorShowerCountBonus={meteorShowerCountBonus}, " +
                   $"vacuumChanceBonus={vacuumChanceBonus}, vacuumCountBonus={vacuumCountBonus}, " +
-                  $"bonusGraceMoves={bonusGraceMoves}, kebabTapDamageBonus={kebabTapDamageBonus}, colorBonuses={colorBonuses.Count}");
+                  $"bonusGraceMoves={bonusGraceMoves}, kebabTapDamageBonus={kebabTapDamageBonus}, colorBonuses={colorBonuses.Count}, " +
+                  $"powerupLevels={powerupLevels.Count}");
         EventBus.Publish(new PlayerStatsChangedEvent(this));
     }
 }

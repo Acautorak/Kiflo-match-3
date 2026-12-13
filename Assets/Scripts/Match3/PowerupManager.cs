@@ -65,9 +65,9 @@ public class PowerupManager : MonoBehaviour
 
         if (powerup != null)
         {
-            Debug.Log($"[PowerupManager] SelectPowerup: applying '{powerup.title}' ({powerup.name})");
-            powerup.Apply(playerRunStats, playerHealth);
-            EventBus.Publish(new PowerupSelectedEvent(powerup));
+            int applied = powerup.ApplyNextLevel(playerRunStats, playerHealth);
+            Debug.Log($"[PowerupManager] SelectPowerup: applied '{powerup.title}' ({powerup.name}) Lv{applied}");
+            EventBus.Publish(new PowerupSelectedEvent(powerup, applied));
         }
 
         if (stageManager != null)
@@ -84,6 +84,7 @@ public class PowerupManager : MonoBehaviour
         foreach (var p in poolConfig.powerups)
         {
             if (p == null) continue;
+            if (!p.IsOfferableTo(playerRunStats)) continue; // maxed or requirement not met
             // Duplicate entries in the pool asset mean this powerup can be offered (and picked)
             // more than once per stage-clear screen, which will silently double its effect every
             // time it's chosen - a likely culprit if a stat is climbing faster than expected.

@@ -197,10 +197,11 @@ public class LuckyTicketFX : MonoBehaviour
         if (reward != null) won.Add(reward);
 
         Vector2 at = ToRoot(panel.transform, Vector2.zero);
-        Color main = harmful ? bad : gold;
+        // Good reveals burst and float in the reward's family color (see ScratchRewardDefinition.Family).
+        Color main = harmful ? bad : reward != null ? PowerupFamilyStyle.ColorOf(reward.Family) : gold;
         stars?.Burst(at, harmful ? 14 : 20, harmful
             ? new[] { bad, new Color(1f, 0.5f, 0.3f), Color.white }
-            : new[] { gold, theme, Color.white }, harmful ? 700f : 950f, 60f);
+            : new[] { main, gold, Color.white }, harmful ? 700f : 950f, 60f);
 
         if (reward != null) FloatLabel(reward.BuildDisplayText(), at, main);
 

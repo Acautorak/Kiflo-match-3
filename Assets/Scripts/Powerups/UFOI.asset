@@ -12,27 +12,120 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 7843c50a404db474a904c3972baeb8ab, type: 3}
   m_Name: UFOI
   m_EditorClassIdentifier: Assembly-CSharp::PowerupDefinition
-  title: UFO
-  description: Alien vacuums attack your tiles
+  title: "UFO"
+  description: "Alien vacuums swoop in and suck up tiles."
   icon: {fileID: 21300000, guid: 294aba65565a38c41bc8f1fbd912e827, type: 3}
-  weight: 1
-  randomSpecialChanceBonus: 0
-  igniteOnMatchChanceBonus: 0
-  combineOnMatchChanceBonus: 0
-  chainLightningChanceBonus: 0
-  chainLightningHitCountBonus: 0
-  tensionSpinChanceBonus: 0
-  magnetPulseChanceBonus: 0
-  magnetPulseHitCountBonus: 0
-  meteorShowerChanceBonus: 0
-  meteorShowerCountBonus: 0
-  vacuumChanceBonus: 0.01
-  vacuumCountBonus: 0
-  lockChanceReduction: 0
-  scoreMultiplierBonus: 0
-  bonusGraceMoves: 0
-  bonusMaxHealth: 0
-  healAmount: 0
-  bonusKebabTapDamage: 0
-  graceMoveChanceBonus: 0
-  colorEffects: []
+  weight: 6
+  family: 3
+  repeatable: 0
+  levels:
+  - randomSpecialChanceBonus: 0
+    igniteOnMatchChanceBonus: 0
+    combineOnMatchChanceBonus: 0
+    chainLightningChanceBonus: 0
+    chainLightningHitCountBonus: 0
+    tensionSpinChanceBonus: 0
+    magnetPulseChanceBonus: 0
+    magnetPulseHitCountBonus: 0
+    meteorShowerChanceBonus: 0
+    meteorShowerCountBonus: 0
+    vacuumChanceBonus: 0.1
+    vacuumCountBonus: 0
+    lockChanceReduction: 0
+    scoreMultiplierBonus: 0
+    bonusGraceMoves: 0
+    bonusMaxHealth: 0
+    healAmount: 0
+    bonusKebabTapDamage: 0
+    graceMoveChanceBonus: 0
+    colorEffects: []
+    description: "10% chance per match: a UFO sucks up 3 tiles."
+    cost: 20
+  - randomSpecialChanceBonus: 0
+    igniteOnMatchChanceBonus: 0
+    combineOnMatchChanceBonus: 0
+    chainLightningChanceBonus: 0
+    chainLightningHitCountBonus: 0
+    tensionSpinChanceBonus: 0
+    magnetPulseChanceBonus: 0
+    magnetPulseHitCountBonus: 0
+    meteorShowerChanceBonus: 0
+    meteorShowerCountBonus: 0
+    vacuumChanceBonus: 0.05
+    vacuumCountBonus: 0
+    lockChanceReduction: 0
+    scoreMultiplierBonus: 0
+    bonusGraceMoves: 0
+    bonusMaxHealth: 0
+    healAmount: 0
+    bonusKebabTapDamage: 0
+    graceMoveChanceBonus: 0
+    colorEffects: []
+    description: "15% chance per match."
+    cost: 28
+  - randomSpecialChanceBonus: 0
+    igniteOnMatchChanceBonus: 0
+    combineOnMatchChanceBonus: 0
+    chainLightningChanceBonus: 0
+    chainLightningHitCountBonus: 0
+    tensionSpinChanceBonus: 0
+    magnetPulseChanceBonus: 0
+    magnetPulseHitCountBonus: 0
+    meteorShowerChanceBonus: 0
+    meteorShowerCountBonus: 0
+    vacuumChanceBonus: 0
+    vacuumCountBonus: 2
+    lockChanceReduction: 0
+    scoreMultiplierBonus: 0
+    bonusGraceMoves: 0
+    bonusMaxHealth: 0
+    healAmount: 0
+    bonusKebabTapDamage: 0
+    graceMoveChanceBonus: 0
+    colorEffects: []
+    description: "A ufo sucks up 5 tiles per proc."
+    cost: 36
+  - randomSpecialChanceBonus: 0
+    igniteOnMatchChanceBonus: 0
+    combineOnMatchChanceBonus: 0
+    chainLightningChanceBonus: 0
+    chainLightningHitCountBonus: 0
+    tensionSpinChanceBonus: 0
+    magnetPulseChanceBonus: 0
+    magnetPulseHitCountBonus: 0
+    meteorShowerChanceBonus: 0
+    meteorShowerCountBonus: 0
+    vacuumChanceBonus: 0.07
+    vacuumCountBonus: 0
+    lockChanceReduction: 0
+    scoreMultiplierBonus: 0
+    bonusGraceMoves: 0
+    bonusMaxHealth: 0
+    healAmount: 0
+    bonusKebabTapDamage: 0
+    graceMoveChanceBonus: 0
+    colorEffects: []
+    description: "22% chance per match."
+    cost: 45
+  - randomSpecialChanceBonus: 0
+    igniteOnMatchChanceBonus: 0
+    combineOnMatchChanceBonus: 0
+    chainLightningChanceBonus: 0
+    chainLightningHitCountBonus: 0
+    tensionSpinChanceBonus: 0
+    magnetPulseChanceBonus: 0
+    magnetPulseHitCountBonus: 0
+    meteorShowerChanceBonus: 0
+    meteorShowerCountBonus: 0
+    vacuumChanceBonus: 0
+    vacuumCountBonus: 3
+    lockChanceReduction: 0
+    scoreMultiplierBonus: 0
+    bonusGraceMoves: 0
+    bonusMaxHealth: 0
+    healAmount: 0
+    bonusKebabTapDamage: 0
+    graceMoveChanceBonus: 0
+    colorEffects: []
+    description: "A ufo sucks up 8 tiles per proc."
+    cost: 55

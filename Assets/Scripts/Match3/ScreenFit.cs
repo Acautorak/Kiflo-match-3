@@ -24,6 +24,10 @@ public class ScreenFit : MonoBehaviour
     [Tooltip("The screen shape the game was laid out for (width, height).")]
     [SerializeField] private Vector2 referenceResolution = new Vector2(1080f, 1920f);
     [SerializeField] private bool pinHudToBoard = true;
+    [Tooltip("Always keep at least this much room (in cells) for the HUD above and below the board's frame. " +
+             "On wide screens (tablets, a wide Game view) the camera pulls back a little instead of letting " +
+             "the board push the goal plaque off the top.")]
+    [SerializeField] private float minHudRoomCells = 1.45f;
 
     [Header("Smaller boards (e.g. 6x8)")]
     [Tooltip("Zoom in on smaller boards so their frame lands exactly where the full board's frame is - the tiles come out bigger.")]
@@ -66,6 +70,7 @@ public class ScreenFit : MonoBehaviour
         float aspect = Screen.height > 0 ? (float)Screen.width / Screen.height : 1f;
         float refAspect = referenceResolution.x / Mathf.Max(1f, referenceResolution.y);
         float baseOrtho = aspect < refAspect ? refOrtho * refAspect / aspect : refOrtho;
+        baseOrtho = Mathf.Max(baseOrtho, OrthoForHudRoom());
         UpdateZoom(baseOrtho, aspect);
         float ortho = baseOrtho * zoom;
 
@@ -79,6 +84,20 @@ public class ScreenFit : MonoBehaviour
         }
 
         if (pinHudToBoard && board != null && board.Width > 0 && board.Height > 0) PinHud();
+    }
+
+    /// <summary>Ortho size that leaves minHudRoomCells above and below the full board's frame.</summary>
+    private float OrthoForHudRoom()
+    {
+        if (board == null || board.Height <= 0 || minHudRoomCells <= 0f) return 0f;
+        Vector3 b = board.GridToWorldPosition(0, 0);
+        Vector3 t = board.GridToWorldPosition(0, board.Height - 1);
+        float cell = board.Height > 1 ? Mathf.Abs(t.y - b.y) / (board.Height - 1) : 1f;
+        float extra = cell * (0.5f + framePaddingCells + minHudRoomCells);
+        float top = Mathf.Max(t.y, b.y) + extra;
+        float bottom = Mathf.Min(t.y, b.y) - extra;
+        float camY = transform.position.y;
+        return Mathf.Max(top - camY, camY - bottom);
     }
 
     // ------------------------------------------------------------------ smaller-board zoom

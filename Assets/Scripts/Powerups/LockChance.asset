@@ -12,13 +12,76 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 7843c50a404db474a904c3972baeb8ab, type: 3}
   m_Name: LockChance
   m_EditorClassIdentifier: Assembly-CSharp::PowerupDefinition
-  title: Last Bonfire
-  description: Reduce chance for freezing tiles
+  title: "Last Bonfire"
+  description: "Fewer tiles freeze when the board refills."
   icon: {fileID: 21300000, guid: dc4fcf3b2b392ef4cbe44ccaf3bd07d8, type: 3}
-  weight: 1
-  randomSpecialChanceBonus: 0
-  lockChanceReduction: 0.01
-  scoreMultiplierBonus: 0
-  bonusGraceMoves: 0
-  bonusMaxHealth: 0
-  healAmount: 0
+  weight: 3
+  family: 2
+  repeatable: 0
+  levels:
+  - randomSpecialChanceBonus: 0
+    igniteOnMatchChanceBonus: 0
+    combineOnMatchChanceBonus: 0
+    chainLightningChanceBonus: 0
+    chainLightningHitCountBonus: 0
+    tensionSpinChanceBonus: 0
+    magnetPulseChanceBonus: 0
+    magnetPulseHitCountBonus: 0
+    meteorShowerChanceBonus: 0
+    meteorShowerCountBonus: 0
+    vacuumChanceBonus: 0
+    vacuumCountBonus: 0
+    lockChanceReduction: 0.015
+    scoreMultiplierBonus: 0
+    bonusGraceMoves: 0
+    bonusMaxHealth: 0
+    healAmount: 0
+    bonusKebabTapDamage: 0
+    graceMoveChanceBonus: 0
+    colorEffects: []
+    description: "Refilled tiles freeze 1.5% less often."
+    cost: 20
+  - randomSpecialChanceBonus: 0
+    igniteOnMatchChanceBonus: 0
+    combineOnMatchChanceBonus: 0
+    chainLightningChanceBonus: 0
+    chainLightningHitCountBonus: 0
+    tensionSpinChanceBonus: 0
+    magnetPulseChanceBonus: 0
+    magnetPulseHitCountBonus: 0
+    meteorShowerChanceBonus: 0
+    meteorShowerCountBonus: 0
+    vacuumChanceBonus: 0
+    vacuumCountBonus: 0
+    lockChanceReduction: 0.015
+    scoreMultiplierBonus: 0
+    bonusGraceMoves: 0
+    bonusMaxHealth: 0
+    healAmount: 0
+    bonusKebabTapDamage: 0
+    graceMoveChanceBonus: 0
+    colorEffects: []
+    description: "Refilled tiles freeze 3% less often."
+    cost: 28
+  - randomSpecialChanceBonus: 0
+    igniteOnMatchChanceBonus: 0
+    combineOnMatchChanceBonus: 0
+    chainLightningChanceBonus: 0
+    chainLightningHitCountBonus: 0
+    tensionSpinChanceBonus: 0
+    magnetPulseChanceBonus: 0
+    magnetPulseHitCountBonus: 0
+    meteorShowerChanceBonus: 0
+    meteorShowerCountBonus: 0
+    vacuumChanceBonus: 0
+    vacuumCountBonus: 0
+    lockChanceReduction: 0.02
+    scoreMultiplierBonus: 0
+    bonusGraceMoves: 0
+    bonusMaxHealth: 0
+    healAmount: 0
+    bonusKebabTapDamage: 0
+    graceMoveChanceBonus: 0
+    colorEffects: []
+    description: "Refilled tiles freeze 5% less often."
+    cost: 36

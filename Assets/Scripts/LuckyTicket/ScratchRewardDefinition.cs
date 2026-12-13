@@ -55,6 +55,31 @@ public class ScratchRewardDefinition : ScriptableObject
     [Tooltip("Only used by the Color*/CollectProgress kinds - which SymbolType this reward targets.")]
     public SymbolType targetColor;
 
+    [Tooltip("Color family on the ticket. None = pick automatically from Kind (heals green, score/specials " +
+             "gold, lock/kebab orange, damage red).")]
+    public PowerupFamily familyOverride = PowerupFamily.None;
+
+    /// <summary>The family whose color this reward shows in - familyOverride, or a default by Kind.</summary>
+    public PowerupFamily Family => familyOverride != PowerupFamily.None ? familyOverride : DefaultFamilyFor(kind);
+
+    public static PowerupFamily DefaultFamilyFor(ScratchRewardKind kind)
+    {
+        switch (kind)
+        {
+            case ScratchRewardKind.Damage:
+                return PowerupFamily.Hazard;
+            case ScratchRewardKind.Heal:
+            case ScratchRewardKind.BonusGraceMoves:
+            case ScratchRewardKind.ColorHealOnMatch:
+                return PowerupFamily.Vitality;
+            case ScratchRewardKind.LockChanceReduction:
+            case ScratchRewardKind.KebabTapDamageBonus:
+                return PowerupFamily.Pyro;
+            default: // Score, ScoreMultiplier, RandomSpecialChanceBonus, Color score kinds, CollectProgress
+                return PowerupFamily.Fortune;
+        }
+    }
+
     [Header("Odds")]
     [Tooltip("Relative weight used by the ticket's weighted pool roll - same WeightedPool.Pick pattern " +
              "PowerupManager uses for its offers. Higher = more common. Give Damage entries a lower " +

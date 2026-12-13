@@ -61,6 +61,61 @@ public class PlayerRunStatsSaveData
     public int meteorShowerCountBonus;
     public float vacuumChanceBonus;
     public int vacuumCountBonus;
+    // Storm family (see PlayerRunStats / StormSystem)
+    public int staticChargePerProcBonus;
+    public int staticChargeAtStageStartBonus;
+    public float overloadForkChanceBonus;
+    public int overloadForkHitsBonus;
+    public int overloadForkDepthBonus;
+    public int lightningTargetsFrozenBonus;
+    public int lightningExtraIceDamageBonus;
+    public int lightningThawChargesBonus;
+    public int capacitorThresholdBonus;
+    // Pyro family (see PlayerRunStats / BurningSystem / PlayerHealth)
+    public float wildfireChanceBonus;
+    public int wildfireSpreadBonus;
+    public int thawRangeBonus;
+    public int thawIgnitesBonus;
+    public int kindlingCoinsBonus;
+    public int kindlingScoreBonus;
+    public int phoenixChargesBonus;
+    public int phoenixReviveHealthBonus;
+    public int phoenixFireTilesBonus;
+    public int phoenixUsed;
+    // Vitality family (see PlayerRunStats / PlayerHealth)
+    public int thickSkinBlocksBonus;
+    public int secondWindChargesBonus;
+    public int secondWindHealthBonus;
+    public int overhealCoinsBonus;
+    public int overhealScoreBonus;
+    public float favoriteColorChanceBonus;
+    // Fortune family (see PlayerRunStats / CellModifierSystem)
+    public float hotSpotChanceBonus;
+    public int hotSpotDoublingBonus;
+    public int jackpotFramesBonus;
+    public int jackpotStartBonus;
+    public float loadedReelChanceBonus;
+    public float luckyStreakBonus;
+    public int highRollerCapBonus;
+    // Cosmic family (see PlayerRunStats / MatchResolver)
+    public int craterSizeBonus;
+    public int craterIgniteBonus;
+    public int mothershipTargetsSpecialsBonus;
+    public int mothershipDropsSpecialBonus;
+    public int fusionCoreBonus;
+    public float fusionTripleChanceBonus;
+    public int fusionColorClearBonus;
+    public float eventHorizonFillBonus;
+    /// <summary>Owned level per leveled powerup (see PowerupDefinition.levels / PlayerRunStats.GetPowerupLevel).</summary>
+    public PowerupLevelSaveData[] powerupLevels;
+}
+
+[Serializable]
+public class PowerupLevelSaveData
+{
+    /// <summary>PowerupDefinition asset name.</summary>
+    public string id;
+    public int level;
 }
 
 [Serializable]

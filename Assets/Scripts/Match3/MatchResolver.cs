@@ -40,6 +40,34 @@ public class MatchResolver
     private readonly System.Func<bool> isGraceActive;
     private readonly System.Func<int> graceMovesRemaining;
     private readonly System.Func<float> graceRandomSpecialChance;
+    private readonly StormSystem storm;
+
+    /// <summary>Storm family runtime (Static Charge, Overload, Lightning Rod, Capacitor).</summary>
+    public StormSystem Storm => storm;
+
+    /// <summary>Safety cap on how many discharge rounds (charged tiles calling lightning that
+    /// strikes more charged tiles...) one cascade step can run.</summary>
+    public int MaxDischargeRounds { get; set; } = 12;
+
+    /// <summary>Most lightning procs charged tiles can call in one cascade step. Charged tiles past
+    /// this still clear normally, they just don't call more lightning - keeps a huge Storm build
+    /// from turning one move into a minute of bolts.</summary>
+    public int MaxDischargesPerStep { get; set; } = 8;
+
+    /// <summary>Event Horizon (Cosmic): the run's Madness meter, found on first use.</summary>
+    private MadnessMeter madnessMeter;
+    /// <summary>Mothership: set by TriggerVacuum when the UFO abducted a special this step, so
+    /// Resolve sets it off (ExpandSpecialChain) right after.</summary>
+    private bool vacuumAbductedSpecial;
+
+    /// <summary>Hot Spot multiplier frames on cells (Fortune family).</summary>
+    private readonly CellModifierSystem cellMods;
+    public CellModifierSystem CellModifiers => cellMods;
+
+    /// <summary>Lucky Streak: procs fired so far in the current Resolve (one player move), and
+    /// how many the last STREAK popup showed.</summary>
+    private int procsThisMove;
+    private int streakShownFor;
 
     public bool IntersectionsCreateBombs { get; set; } = true;
     public SpecialType[] EligibleRandomSpecialTypes { get; set; }
@@ -169,12 +197,16 @@ public class MatchResolver
         this.isGraceActive = isGraceActive;
         this.graceMovesRemaining = graceMovesRemaining;
         this.graceRandomSpecialChance = graceRandomSpecialChance;
+        storm = new StormSystem(grid, playerRunStats);
+        cellMods = new CellModifierSystem(grid, playerRunStats, gridToWorld);
     }
 
     public IEnumerator Resolve(List<MatchGroup> initialGroups)
     {
         var currentGroups = initialGroups;
         int chainCount = 0;
+        procsThisMove = 0;
+        streakShownFor = 0;
         gameManager?.SetState(GameManager.GameplayState.ResolvingMatches);
 
         while (currentGroups.Count > 0)
@@ -190,6 +222,8 @@ public class MatchResolver
             var specialsToCreate = new Dictionary<Vector2Int, (SpecialType special, SymbolType type)>();
             var combineSurvivors = new HashSet<Vector2Int>();
             var combineFlyTarget = new Dictionary<Vector2Int, Vector2Int>();
+            var fusionSpecials = new Dictionary<Vector2Int, SpecialType>(); // Fusion Core: survivor -> special it becomes
+            var newHotSpots = new List<Vector2Int>(); // Hot Spots: cells to frame after this step's clear
             var lightningProcOrigins = new List<Vector2Int>();
             var tensionSpinProcs = new List<(bool isColumn, int index)>();
             int magnetPulseProcCount = 0;
@@ -200,7 +234,7 @@ public class MatchResolver
             {
                 foreach (var p in group.Cells) allPositions.Add(p);
 
-                bool combined = TryResolveCombine(group, combineSurvivors, combineFlyTarget);
+                bool combined = TryResolveCombine(group, combineSurvivors, combineFlyTarget, fusionSpecials);
                 if (!combined)
                     RegisterSpecialsFromMatchGroup(group, specialsToCreate);
 
@@ -240,6 +274,9 @@ public class MatchResolver
                 // matched cell itself - is picked while the board still reflects this group's
                 // pre-clear state.
                 burningSystem?.TryIgniteNearby(group.GetSeedCell());
+
+                // Hot Spots (Fortune): this group may leave multiplier frames on its cells.
+                if (cellMods.RollHotSpot()) newHotSpots.AddRange(group.Cells);
 
                 // Chain Lightning: same once-per-group roll granularity as the heal/ignite checks
                 // above. Baseline chance is 0 - see PlayerRunStats.ChainLightningChance /
@@ -347,6 +384,28 @@ public class MatchResolver
             if (lightningProcOrigins.Count > 0 || meteorShowerProcCount > 0)
                 ExpandSpecialChain(allPositions, activatedSpecials, colorHints);
 
+            // Static Charge: every charged tile about to clear this step - matched, struck, blasted,
+            // anything - calls a lightning proc from where it stands. Bolts can strike more charged
+            // tiles, so this loops until a round finds none (capped by MaxDischargeRounds). A
+            // supercharged tile (Capacitor) blasts its row and column first. See StormSystem.
+            int dischargesThisStep = 0;
+            for (int round = 0; round < MaxDischargeRounds; round++)
+            {
+                var discharges = storm.TakeChargedIn(allPositions);
+                if (discharges.Count == 0) break;
+                gameManager?.SetState(GameManager.GameplayState.ResolvingSpecialMadness);
+                foreach (var (chargedPos, level) in discharges)
+                {
+                    if (dischargesThisStep >= MaxDischargesPerStep) break;
+                    dischargesThisStep++;
+                    if (level >= 2) yield return TriggerCapacitorBlast(chargedPos, allPositions);
+                    yield return TryTriggerChainLightning(chargedPos, allPositions, chainCount);
+                }
+                ExpandSpecialChain(allPositions, activatedSpecials, colorHints);
+                gameManager?.SetState(GameManager.GameplayState.ResolvingMatches);
+            }
+            procsThisMove += dischargesThisStep;
+
             // Vacuum: runs here (before the ClearCell pass, after Lightning/Meteor have claimed
             // their cells into allPositions so it never double-collects them) but - unlike those
             // two - collects its tiles ITSELF as it goes, so each one visibly gets swallowed at the
@@ -359,7 +418,23 @@ public class MatchResolver
                 for (int i = 0; i < vacuumProcCount; i++)
                     yield return TriggerVacuum(allPositions, chainCount);
                 gameManager?.SetState(GameManager.GameplayState.ResolvingMatches);
+
+                // Mothership: specials the UFO abducted go off now, like any special in a match.
+                if (vacuumAbductedSpecial)
+                {
+                    vacuumAbductedSpecial = false;
+                    ExpandSpecialChain(allPositions, activatedSpecials, colorHints);
+                }
             }
+
+            // Event Horizon: every Cosmic proc this step (meteor, UFO, magnet, combine) feeds the
+            // Madness meter - a full meter starts a feature mode once the board settles.
+            FeedEventHorizon(meteorShowerProcCount + vacuumProcCount + magnetPulseProcCount + combineSurvivors.Count);
+
+            // Lucky Streak counts every proc rolled this step (Tension Spin / Magnet fire after the
+            // clear, but they still belong to this move's streak).
+            procsThisMove += lightningProcOrigins.Count + tensionSpinProcs.Count + magnetPulseProcCount +
+                             meteorShowerProcCount + vacuumProcCount + combineSurvivors.Count;
 
             // --- Publish events for this cascade step ---
             foreach (var pos in allPositions)
@@ -386,9 +461,15 @@ public class MatchResolver
                     var survivorOcc = grid[pos.x, pos.y].Occupant;
                     if (survivorOcc != null)
                     {
-                        scoreDelta += ComputeMatchScore(survivorOcc.Type, chainCount);
+                        scoreDelta += ComputeMatchScore(survivorOcc.Type, chainCount) * cellMods.GetMultiplier(pos);
                         survivorOcc.PlayMergeReceiveBounce();
                         anyProgressThisStep = true; // the other cells in its group are being removed
+                        // Fusion Core: the fused tile comes out as a special.
+                        if (fusionSpecials.TryGetValue(pos, out var fused))
+                        {
+                            survivorOcc.SetSpecial(fused);
+                            EventBus.Publish(new SpecialSymbolCreatedEvent(fused, pos));
+                        }
                     }
                     continue;
                 }
@@ -401,7 +482,7 @@ public class MatchResolver
                     var dyingOcc = grid[pos.x, pos.y].Occupant;
                     if (dyingOcc != null)
                     {
-                        scoreDelta += ComputeMatchScore(dyingOcc.Type, chainCount);
+                        scoreDelta += ComputeMatchScore(dyingOcc.Type, chainCount) * cellMods.GetMultiplier(pos);
                         grid[pos.x, pos.y].Occupant = null;
                         var dying = dyingOcc;
                         dying.PlayMergeInto(gridToWorld(survivorPos.x, survivorPos.y), () =>
@@ -440,11 +521,14 @@ public class MatchResolver
                 bool wasLocked = occBefore != null && occBefore.IsLocked;
 
                 var (destroyed, delta) = ClearCell(pos, chainCount);
-                scoreDelta += delta;
+                scoreDelta += delta * cellMods.GetMultiplier(pos); // Hot Spot frame on this cell
                 if (destroyed || wasLocked) anyProgressThisStep = true;
                 if (isSpecialSeed && !destroyed) specialsToCreate.Remove(pos);
             }
+            scoreDelta = ApplyLuckyStreak(scoreDelta);
             scoreTracker.AddScore(scoreDelta);
+            storm.ResolveThawCharges(); // Lightning Rod: tiles a bolt broke out of the ice become charged
+            cellMods.ApplyStep(allPositions, newHotSpots); // Hot Spots: raise frames cleared again, add new ones
 
             if (specialsToCreate.Count > 0) anyProgressThisStep = true; // a newly-spawned special is a real board change too
 
@@ -490,7 +574,10 @@ public class MatchResolver
             if (anyBoardShapingProc) gameManager?.SetState(GameManager.GameplayState.ResolvingSpecialMadness);
 
             foreach (var (isColumn, index) in tensionSpinProcs)
+            {
                 yield return TriggerTensionSpin(isColumn, index);
+                cellMods.TryJackpot(isColumn, index); // Jackpot: a landing of 3+ of one colour gets frames
+            }
 
             // Magnet Pulse runs after Tension Spin so it's reacting to the most settled version of
             // the board this step can produce (including whatever colors Tension Spin just
@@ -661,21 +748,88 @@ public class MatchResolver
                   $"{candidates.Count} candidate tile(s) available.");
         EventBus.Publish(new ChainLightningStartedEvent(origin, hitCount));
 
-        var from = origin;
-        for (int i = 0; i < hitCount && candidates.Count > 0; i++)
+        var hits = new List<Vector2Int>();
+        yield return LightningHops(origin, hitCount, 0, candidates, allPositions, hits);
+
+        // Static Charge: sparks off this proc charge tiles next to where it struck.
+        storm.ChargeNear(hits, storm.ChargesPerProc, allPositions);
+
+        if (ChainLightningSettleDelay > 0f) yield return new WaitForSeconds(ChainLightningSettleDelay);
+        TimeController.Pop(timeScaleHandle);
+    }
+
+    /// <summary>
+    /// One chain of hops (the main proc, or an Overload fork off one of its hits). Each hit is
+    /// claimed into `allPositions`, reported to StormSystem (Lightning Rod ice damage, Capacitor
+    /// progress), and may fork a shorter chain from where it landed - forks share `candidates`,
+    /// so nothing is ever struck twice in one proc.
+    /// </summary>
+    private IEnumerator LightningHops(Vector2Int from, int hops, int depth, List<Vector2Int> candidates,
+        HashSet<Vector2Int> allPositions, List<Vector2Int> hits)
+    {
+        for (int i = 0; i < hops && candidates.Count > 0; i++)
         {
-            int idx = Random.Range(0, candidates.Count);
+            int idx = storm.PickTargetIndex(candidates); // Lightning Rod: frozen tiles first
             var target = candidates[idx];
             candidates.RemoveAt(idx);
 
-            EventBus.Publish(new ChainLightningArcEvent(gridToWorld(from.x, from.y), gridToWorld(target.x, target.y), i, hitCount));
+            EventBus.Publish(new ChainLightningArcEvent(gridToWorld(from.x, from.y), gridToWorld(target.x, target.y), i, hops));
             allPositions.Add(target);
-            from = target;
+            hits.Add(target);
+            storm.OnLightningHit(target, allPositions);
 
             if (ChainLightningHopDelay > 0f) yield return new WaitForSeconds(ChainLightningHopDelay);
+
+            // Overload: this hit splits off a fork.
+            if (storm.RollFork(depth))
+                yield return LightningHops(target, storm.ForkHits, depth + 1, candidates, allPositions, hits);
+
+            from = target;
+        }
+    }
+
+    /// <summary>
+    /// Capacitor: a supercharged tile is being cleared - bolts tear out along its whole row and
+    /// column and every tile on them joins this step's clear (specials there go off too, via the
+    /// discharge loop's ExpandSpecialChain). Drawn with the normal Chain Lightning visuals: a
+    /// charge-up at the center and four arcs out to the ends of the lines.
+    /// </summary>
+    private IEnumerator TriggerCapacitorBlast(Vector2Int center, HashSet<Vector2Int> allPositions)
+    {
+        int timeScaleHandle = TimeController.Push(ChainLightningTimeScale);
+        Debug.Log($"[MatchResolver] Capacitor blast at {center} - clearing row {center.y} and column {center.x}.");
+        EventBus.Publish(new ChainLightningStartedEvent(center, 4));
+
+        int minX = center.x, maxX = center.x, minY = center.y, maxY = center.y;
+        for (int x = 0; x < grid.Width; x++)
+        {
+            if (grid[x, center.y]?.Occupant == null) continue;
+            allPositions.Add(new Vector2Int(x, center.y));
+            minX = Mathf.Min(minX, x);
+            maxX = Mathf.Max(maxX, x);
+        }
+        for (int y = 0; y < grid.Height; y++)
+        {
+            if (grid[center.x, y]?.Occupant == null) continue;
+            allPositions.Add(new Vector2Int(center.x, y));
+            minY = Mathf.Min(minY, y);
+            maxY = Mathf.Max(maxY, y);
         }
 
-        if (ChainLightningSettleDelay > 0f) yield return new WaitForSeconds(ChainLightningSettleDelay);
+        var c = gridToWorld(center.x, center.y);
+        var ends = new[]
+        {
+            new Vector2Int(minX, center.y), new Vector2Int(maxX, center.y),
+            new Vector2Int(center.x, minY), new Vector2Int(center.x, maxY)
+        };
+        for (int i = 0; i < ends.Length; i++)
+        {
+            if (ends[i] == center) continue;
+            EventBus.Publish(new ChainLightningArcEvent(c, gridToWorld(ends[i].x, ends[i].y), i, ends.Length));
+        }
+
+        float hold = Mathf.Max(0.2f, ChainLightningSettleDelay + ChainLightningHopDelay * 2f);
+        yield return new WaitForSeconds(hold);
         TimeController.Pop(timeScaleHandle);
     }
 
@@ -694,7 +848,10 @@ public class MatchResolver
     /// </summary>
     private IEnumerator TriggerMeteorShower(HashSet<Vector2Int> allPositions)
     {
-        var cells = FindRandomValid2x2Square(allPositions);
+        // Crater: 3x3 impacts (falls back to 2x2 if no 3x3 fits on this board right now).
+        int size = playerRunStats != null ? playerRunStats.MeteorSquareSize : 2;
+        var cells = FindRandomValidSquare(allPositions, size);
+        if (cells == null && size > 2) cells = FindRandomValidSquare(allPositions, 2);
         if (cells == null) yield break;
 
         Vector3 toWorld = Vector3.zero;
@@ -704,7 +861,7 @@ public class MatchResolver
         Vector3 fromWorld = gridToWorld(cells[0].x, grid.Height + Mathf.RoundToInt(MeteorShowerSkyHeight));
         float flightDuration = Mathf.Max(0.05f, MeteorShowerFlightDuration);
 
-        Debug.Log($"[MatchResolver] Meteor Shower proc - targeting 2x2 square anchored at {cells[0]}.");
+        Debug.Log($"[MatchResolver] Meteor Shower proc - targeting {cells.Length}-cell square anchored at {cells[0]}.");
         EventBus.Publish(new MeteorShowerStartedEvent(fromWorld, toWorld, flightDuration));
 
         yield return new WaitForSeconds(flightDuration); // the fall itself plays at normal speed - only the impact below gets slow-mo
@@ -716,6 +873,112 @@ public class MatchResolver
         TimeController.Pop(timeScaleHandle);
 
         foreach (var c in cells) allPositions.Add(c);
+
+        // Crater: the impact sets tiles around the crater on fire (a Pyro bridge).
+        int burn = playerRunStats != null ? playerRunStats.CraterIgniteTiles : 0;
+        if (burn > 0) burningSystem?.IgniteAround(cells, burn, allPositions);
+    }
+
+    /// <summary>Same as FindRandomValid2x2Square, for any square size (Crater uses 3).</summary>
+    private Vector2Int[] FindRandomValidSquare(HashSet<Vector2Int> allPositions, int size)
+    {
+        if (size <= 2) return FindRandomValid2x2Square(allPositions);
+        var anchors = new List<Vector2Int>();
+        for (int x = 0; x <= grid.Width - size; x++)
+            for (int y = 0; y <= grid.Height - size; y++)
+            {
+                bool ok = true;
+                for (int dx = 0; dx < size && ok; dx++)
+                    for (int dy = 0; dy < size && ok; dy++)
+                    {
+                        var p = new Vector2Int(x + dx, y + dy);
+                        if (allPositions.Contains(p) || grid[p.x, p.y].Occupant == null) ok = false;
+                    }
+                if (ok) anchors.Add(new Vector2Int(x, y));
+            }
+        if (anchors.Count == 0) return null;
+
+        var a = anchors[Random.Range(0, anchors.Count)];
+        var result = new Vector2Int[size * size];
+        int i = 0;
+        for (int dx = 0; dx < size; dx++)
+            for (int dy = 0; dy < size; dy++)
+                result[i++] = new Vector2Int(a.x + dx, a.y + dy);
+        return result;
+    }
+
+    /// <summary>Loaded Reel (Fortune): a tile entering a Tension Spin may copy the line's most
+    /// common colour instead of rolling a random one.</summary>
+    private SymbolType PickTensionSpinType(bool isColumn, int index, int length)
+    {
+        var type = symbolSpawner.RandomType();
+        float chance = playerRunStats != null ? playerRunStats.LoadedReelChance : 0f;
+        if (chance <= 0f || Random.value >= chance) return type;
+
+        var counts = new Dictionary<SymbolType, int>();
+        for (int i = 0; i < length; i++)
+        {
+            var p = TensionSpinPosAt(isColumn, index, i);
+            var occ = grid[p.x, p.y]?.Occupant;
+            if (occ == null || occ.IsMadness) continue;
+            counts[occ.Type] = counts.TryGetValue(occ.Type, out var n) ? n + 1 : 1;
+        }
+        int best = 0;
+        foreach (var kv in counts)
+            if (kv.Value > best || (kv.Value == best && Random.value < 0.5f)) { best = kv.Value; type = kv.Key; }
+        return type;
+    }
+
+    /// <summary>Lucky Streak (Fortune): every proc this move adds LuckyStreakPerProc to this step's
+    /// score. Pops a STREAK label whenever the streak has grown since the last one shown.</summary>
+    private int ApplyLuckyStreak(int scoreDelta)
+    {
+        float per = playerRunStats != null ? playerRunStats.LuckyStreakPerProc : 0f;
+        if (per <= 0f || procsThisMove <= 0 || scoreDelta <= 0) return scoreDelta;
+
+        float mult = 1f + per * procsThisMove;
+        if (procsThisMove > streakShownFor)
+        {
+            streakShownFor = procsThisMove;
+            var top = gridToWorld(grid.Width / 2, grid.Height - 1) + Vector3.up * 0.8f;
+            ComboPopupText.CreateRuntime(top).Play($"STREAK x{mult:0.0#}", new Color(1f, 0.82f, 0.25f), 5.5f, 0.9f, 1f, 1.35f, 0.15f);
+        }
+        return Mathf.RoundToInt(scoreDelta * mult);
+    }
+
+    /// <summary>Event Horizon: each Cosmic proc fills a share of the Madness meter.</summary>
+    private void FeedEventHorizon(int cosmicProcs)
+    {
+        float fill = playerRunStats != null ? playerRunStats.EventHorizonFill : 0f;
+        if (fill <= 0f || cosmicProcs <= 0) return;
+        if (madnessMeter == null) madnessMeter = Object.FindAnyObjectByType<MadnessMeter>();
+        if (madnessMeter == null) return;
+        madnessMeter.Add(madnessMeter.Max * fill * cosmicProcs);
+        Debug.Log($"[MatchResolver] Event Horizon: {cosmicProcs} Cosmic proc(s) fed the Madness meter.");
+    }
+
+    /// <summary>Mothership: a special tile the UFO may take (and set off).</summary>
+    private static bool IsAbductableSpecial(Symbol occ) =>
+        occ != null && !occ.IsLocked && !occ.IsMadness && occ.Special != SpecialType.None;
+
+    /// <summary>Mothership: the UFO leaves a Row or Column clear on a random plain tile.</summary>
+    private void DropRandomLineSpecial(HashSet<Vector2Int> exclude)
+    {
+        var plain = new List<Vector2Int>();
+        for (int x = 0; x < grid.Width; x++)
+            for (int y = 0; y < grid.Height; y++)
+            {
+                var p = new Vector2Int(x, y);
+                if (exclude.Contains(p)) continue;
+                var occ = grid[x, y].Occupant;
+                if (IsVacuumEligible(occ)) plain.Add(p);
+            }
+        if (plain.Count == 0) return;
+        var pick = plain[Random.Range(0, plain.Count)];
+        var type = Random.value < 0.5f ? SpecialType.RowClear : SpecialType.ColumnClear;
+        grid[pick.x, pick.y].Occupant.SetSpecial(type);
+        EventBus.Publish(new SpecialSymbolCreatedEvent(type, pick));
+        Debug.Log($"[MatchResolver] Mothership dropped a {type} at {pick}.");
     }
 
     /// <summary>
@@ -782,6 +1045,7 @@ public class MatchResolver
     {
         int count = playerRunStats?.VacuumCount ?? 0;
         if (count <= 0) yield break;
+        bool mothership = playerRunStats != null && playerRunStats.MothershipTargetsSpecials;
 
         var candidates = new List<Vector2Int>();
         for (int x = 0; x < grid.Width; x++)
@@ -789,14 +1053,20 @@ public class MatchResolver
             {
                 var pos = new Vector2Int(x, y);
                 if (allPositions.Contains(pos)) continue; // already being cleared this step
-                if (IsVacuumEligible(grid[x, y].Occupant)) candidates.Add(pos);
+                var c = grid[x, y].Occupant;
+                if (IsVacuumEligible(c) || (mothership && IsAbductableSpecial(c))) candidates.Add(pos);
             }
 
         if (candidates.Count == 0) yield break;
 
+        // Mothership: specials first, as long as any are left on the path.
+        bool IsSpecialAt(Vector2Int p) => grid[p.x, p.y].Occupant != null && grid[p.x, p.y].Occupant.Special != SpecialType.None;
+        bool SpecialsLeft() => mothership && candidates.Any(IsSpecialAt);
+
         // Build the whole path up front: random start, then greedy nearest-neighbor.
         var targets = new List<Vector2Int>();
-        var current = candidates[Random.Range(0, candidates.Count)];
+        var startPool = SpecialsLeft() ? candidates.Where(IsSpecialAt).ToList() : candidates;
+        var current = startPool[Random.Range(0, startPool.Count)];
         candidates.Remove(current);
         targets.Add(current);
 
@@ -805,8 +1075,10 @@ public class MatchResolver
             int bestIndex = -1;
             int bestDistance = int.MaxValue;
             int tieCount = 0;
+            bool onlySpecials = SpecialsLeft();
             for (int i = 0; i < candidates.Count; i++)
             {
+                if (onlySpecials && !IsSpecialAt(candidates[i])) continue;
                 int d = (candidates[i] - current).sqrMagnitude;
                 if (d < bestDistance)
                 {
@@ -844,7 +1116,8 @@ public class MatchResolver
         {
             var pos = targets[i];
             var occ = grid[pos.x, pos.y].Occupant;
-            if (!IsVacuumEligible(occ)) continue; // defensive - nothing else runs mid-proc, but never collect something that's changed
+            bool abduct = mothership && IsAbductableSpecial(occ);
+            if (!IsVacuumEligible(occ) && !abduct) continue; // defensive - nothing else runs mid-proc, but never collect something that's changed
 
             Vector3 tileWorld = gridToWorld(pos.x, pos.y);
             EventBus.Publish(new VacuumMoveEvent(from, tileWorld, travel));
@@ -856,9 +1129,20 @@ public class MatchResolver
 
             EventBus.Publish(new VacuumSuckEvent(tileWorld, suck, i, targets.Count));
 
+            // Mothership: a special isn't swallowed - the beam sets it off (Resolve expands it).
+            if (abduct)
+            {
+                allPositions.Add(pos);
+                vacuumAbductedSpecial = true;
+                from = tileWorld;
+                lastRow = pos.y;
+                yield return new WaitForSeconds(suck);
+                continue;
+            }
+
             var type = occ.Type;
             EventBus.Publish(new SymbolMatchedEvent(type, pos));
-            collectedScore += ComputeMatchScore(type, chainCount);
+            collectedScore += ComputeMatchScore(type, chainCount) * cellMods.GetMultiplier(pos);
             collected++;
 
             grid[pos.x, pos.y].Occupant = null;
@@ -875,6 +1159,9 @@ public class MatchResolver
         }
 
         if (collectedScore > 0) scoreTracker.AddScore(collectedScore);
+
+        // Mothership: each trip leaves a line-clear special behind.
+        if (playerRunStats != null && playerRunStats.MothershipDropsSpecial) DropRandomLineSpecial(allPositions);
 
         EventBus.Publish(new VacuumFinishedEvent(from, gridToWorld(grid.Width + 1, lastRow), exit));
         yield return new WaitForSeconds(exit);
@@ -968,7 +1255,7 @@ public class MatchResolver
             sequence.Join(occ.MoveTo(gridToWorld(toPos.x, toPos.y), duration, ease));
         }
 
-        var newType = symbolSpawner.RandomType();
+        var newType = PickTensionSpinType(isColumn, index, length);
         var landingPos = TensionSpinPosAt(isColumn, index, length - 1);
         var spawnWorldPos = isColumn ? gridToWorld(landingPos.x, length) : gridToWorld(length, landingPos.y);
         var instance = symbolSpawner.Spawn(landingPos.x, landingPos.y, newType, SpecialType.None, spawnWorldPos);
@@ -1254,7 +1541,7 @@ public class MatchResolver
     /// them through ordinary ClearCell.
     /// </summary>
     private bool TryResolveCombine(MatchGroup group, HashSet<Vector2Int> survivorPositions,
-        Dictionary<Vector2Int, Vector2Int> flyTarget)
+        Dictionary<Vector2Int, Vector2Int> flyTarget, Dictionary<Vector2Int, SpecialType> fusionSpecials)
     {
         if (playerRunStats == null) return false;
 
@@ -1291,9 +1578,28 @@ public class MatchResolver
             if (p != landingPos)
                 flyTarget[p] = landingPos;
 
-        Debug.Log($"[MatchResolver] Combine rolled for a {cells.Count}-cell group - survivor lands at {landingPos}.");
+        var fusion = PickFusionSpecial(group, cells.Count);
+        if (fusion != SpecialType.None) fusionSpecials[landingPos] = fusion;
+
+        Debug.Log($"[MatchResolver] Combine rolled for a {cells.Count}-cell group - survivor lands at {landingPos}" +
+                  (fusion != SpecialType.None ? $", Fusion Core makes it a {fusion}." : "."));
         EventBus.Publish(new CombineTriggeredEvent(landingPos, cells.Count));
         return true;
+    }
+
+    /// <summary>Fusion Core: which special a combined group's survivor becomes (None = stays plain).
+    /// 5+ cells: Bomb (Color clear at Lv3). 4 cells: a line clear along the match. 3 cells: a
+    /// line clear by chance (Lv2).</summary>
+    private SpecialType PickFusionSpecial(MatchGroup group, int cellCount)
+    {
+        if (playerRunStats == null) return SpecialType.None;
+        bool core = playerRunStats.FusionCore;
+        if (core && cellCount >= 5) return playerRunStats.FusionColorClear ? SpecialType.ColorClear : SpecialType.Bomb;
+        bool line = (core && cellCount == 4) ||
+                    (cellCount == 3 && playerRunStats.FusionTripleChance > 0f && Random.value < playerRunStats.FusionTripleChance);
+        if (!line || group.Lines == null || group.Lines.Count == 0) return SpecialType.None;
+        var (isColumn, _) = GetLineAxis(group.Lines[0]);
+        return isColumn ? SpecialType.ColumnClear : SpecialType.RowClear;
     }
 
     /// <summary>

@@ -19,7 +19,15 @@ public class LuckyScratchPanel : MonoBehaviour
     [Tooltip("Optional - a small grow/pop tween plays on this once revealed. Leave unassigned to skip.")]
     [SerializeField] private Transform popTarget;
 
+    [Tooltip("Optional - tinted toward the reward's family color under the foil. If empty, a child named " +
+             "\"Back\" is used.")]
+    [SerializeField] private Image familyBack;
+    [Range(0f, 1f)] [SerializeField] private float familyBackTint = 0.35f;
+
     private ScratchSurface scratchSurface;
+    private Color backBase;
+    private Color textBase;
+    private bool basesCaptured;
 
     public ScratchRewardDefinition AssignedReward { get; private set; }
     /// <summary>This panel's foil (safe to read before Awake has run).</summary>
@@ -54,6 +62,36 @@ public class LuckyScratchPanel : MonoBehaviour
         }
         if (rewardText != null)
             rewardText.text = reward != null ? reward.BuildDisplayText() : string.Empty;
+
+        ApplyFamilyColor(reward);
+    }
+
+    /// <summary>Colors what sits UNDER the foil (back plate + reward text) by the reward's family, so
+    /// nothing gives the result away before it's scratched.</summary>
+    private void ApplyFamilyColor(ScratchRewardDefinition reward)
+    {
+        if (familyBack == null)
+        {
+            var back = transform.Find("Back");
+            if (back != null) familyBack = back.GetComponent<Image>();
+        }
+        if (!basesCaptured)
+        {
+            if (familyBack != null) backBase = familyBack.color;
+            if (rewardText != null) textBase = rewardText.color;
+            basesCaptured = true;
+        }
+
+        if (reward == null)
+        {
+            if (familyBack != null) familyBack.color = backBase;
+            if (rewardText != null) rewardText.color = textBase;
+            return;
+        }
+
+        Color fam = PowerupFamilyStyle.ColorOf(reward.Family);
+        if (familyBack != null) familyBack.color = Color.Lerp(backBase, fam, familyBackTint);
+        if (rewardText != null) rewardText.color = Color.Lerp(fam, Color.white, 0.15f);
     }
 
     /// <summary>Skip button / timeout path - see LuckyScratchTicketManager.RevealAllRemaining.</summary>

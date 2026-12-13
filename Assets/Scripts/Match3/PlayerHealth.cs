@@ -55,6 +55,9 @@ public class PlayerHealth : MonoBehaviour
             return;
         }
 
+        // Lethal hit: Second Wind (Vitality, once per stage) first, then Phoenix (Pyro, per run).
+        if (currentHealth - amount <= 0 && (TrySecondWind() || TryRiseFromAshes())) return;
+
         currentHealth = Mathf.Max(0, currentHealth - amount);
         PublishState();
 
@@ -62,12 +65,58 @@ public class PlayerHealth : MonoBehaviour
             EventBus.Publish(new GameOverEvent(0));
     }
 
+    [Tooltip("Run stats, for Phoenix revives. Found automatically if empty.")]
+    [SerializeField] private PlayerRunStats runStats;
+
+    /// <summary>Second Wind (Vitality): once per stage, a lethal hit leaves you standing.</summary>
+    private bool TrySecondWind()
+    {
+        if (runStats == null) runStats = FindAnyObjectByType<PlayerRunStats>();
+        if (runStats == null || !runStats.TrySecondWind(out int healthAfter)) return false;
+
+        currentHealth = Mathf.Clamp(healthAfter, 1, maxHealth);
+        Debug.Log($"[PlayerHealth] Second Wind! Lethal hit prevented - {currentHealth} HP.");
+        PublishState();
+        VitalityFX.Popup("SECOND WIND!", null, 6.5f);
+        return true;
+    }
+
+    /// <summary>Phoenix: if a revive is left, come back with its HP and announce it (Board sets
+    /// tiles on fire, see PhoenixRisenEvent).</summary>
+    private bool TryRiseFromAshes()
+    {
+        if (runStats == null) runStats = FindAnyObjectByType<PlayerRunStats>();
+        if (runStats == null || !runStats.TryConsumePhoenix(out int reviveHealth, out int fireTiles)) return false;
+
+        currentHealth = Mathf.Clamp(reviveHealth, 1, maxHealth);
+        Debug.Log($"[PlayerHealth] Phoenix! Lethal hit prevented - back to {currentHealth} HP, {runStats.PhoenixChargesLeft} revive(s) left.");
+        PublishState();
+        EventBus.Publish(new PhoenixRisenEvent(currentHealth, fireTiles));
+        return true;
+    }
+
     /// <summary>Restores HP without changing maxHealth. Clamped to maxHealth.</summary>
     public void Heal(int amount)
     {
         if (amount <= 0 || currentHealth <= 0) return;
+        int overflow = Mathf.Max(0, currentHealth + amount - maxHealth);
         currentHealth = Mathf.Min(maxHealth, currentHealth + amount);
         PublishState();
+        if (overflow > 0) PayOverheal(overflow);
+    }
+
+    /// <summary>Overheal (Vitality): healing past full health turns into coins and score.</summary>
+    private void PayOverheal(int overflowHp)
+    {
+        if (runStats == null) runStats = FindAnyObjectByType<PlayerRunStats>();
+        if (runStats == null) return;
+        int coins = runStats.OverhealCoinsPerHp * overflowHp;
+        int score = runStats.OverhealScorePerHp * overflowHp;
+        if (coins <= 0 && score <= 0) return;
+
+        if (coins > 0 && CurrencyManager.Instance != null) CurrencyManager.Instance.Add(coins, "Overheal");
+        if (score > 0 && Board.Instance != null) Board.Instance.AddBonusScore(score);
+        VitalityFX.Popup(coins > 0 ? $"OVERHEAL +{coins}c" : $"OVERHEAL +{score}", null, 4.5f);
     }
 
     /// <summary>Raises the health ceiling for the rest of this run (a powerup effect). Also heals by the same amount unless healToFull is set.</summary>

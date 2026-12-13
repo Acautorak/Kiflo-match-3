@@ -12,21 +12,98 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 7843c50a404db474a904c3972baeb8ab, type: 3}
   m_Name: Tension
   m_EditorClassIdentifier: Assembly-CSharp::PowerupDefinition
-  title: Tension Spin
-  description: Increase chance for tension spin on match
+  title: "Tension Spin"
+  description: "The matched row or column can spin like a slot reel."
   icon: {fileID: 21300000, guid: 2cbfc8018073c5842a67a1eb0440093e, type: 3}
-  weight: 9
-  randomSpecialChanceBonus: 0
-  igniteOnMatchChanceBonus: 0
-  combineOnMatchChanceBonus: 0
-  chainLightningChanceBonus: 0
-  chainLightningHitCountBonus: 0
-  tensionSpinChanceBonus: 0.01
-  lockChanceReduction: 0
-  scoreMultiplierBonus: 0.01
-  bonusGraceMoves: 0
-  bonusMaxHealth: 0
-  healAmount: 0
-  bonusKebabTapDamage: 0
-  graceMoveChanceBonus: 0
-  colorEffects: []
+  weight: 7
+  family: 4
+  repeatable: 0
+  levels:
+  - randomSpecialChanceBonus: 0
+    igniteOnMatchChanceBonus: 0
+    combineOnMatchChanceBonus: 0
+    chainLightningChanceBonus: 0
+    chainLightningHitCountBonus: 0
+    tensionSpinChanceBonus: 0.1
+    magnetPulseChanceBonus: 0
+    magnetPulseHitCountBonus: 0
+    meteorShowerChanceBonus: 0
+    meteorShowerCountBonus: 0
+    vacuumChanceBonus: 0
+    vacuumCountBonus: 0
+    lockChanceReduction: 0
+    scoreMultiplierBonus: 0
+    bonusGraceMoves: 0
+    bonusMaxHealth: 0
+    healAmount: 0
+    bonusKebabTapDamage: 0
+    graceMoveChanceBonus: 0
+    colorEffects: []
+    description: "10% chance per match: the matched row/column spins like a slot reel."
+    cost: 20
+  - randomSpecialChanceBonus: 0
+    igniteOnMatchChanceBonus: 0
+    combineOnMatchChanceBonus: 0
+    chainLightningChanceBonus: 0
+    chainLightningHitCountBonus: 0
+    tensionSpinChanceBonus: 0.05
+    magnetPulseChanceBonus: 0
+    magnetPulseHitCountBonus: 0
+    meteorShowerChanceBonus: 0
+    meteorShowerCountBonus: 0
+    vacuumChanceBonus: 0
+    vacuumCountBonus: 0
+    lockChanceReduction: 0
+    scoreMultiplierBonus: 0
+    bonusGraceMoves: 0
+    bonusMaxHealth: 0
+    healAmount: 0
+    bonusKebabTapDamage: 0
+    graceMoveChanceBonus: 0
+    colorEffects: []
+    description: "15% chance per match."
+    cost: 28
+  - randomSpecialChanceBonus: 0
+    igniteOnMatchChanceBonus: 0
+    combineOnMatchChanceBonus: 0
+    chainLightningChanceBonus: 0
+    chainLightningHitCountBonus: 0
+    tensionSpinChanceBonus: 0.05
+    magnetPulseChanceBonus: 0
+    magnetPulseHitCountBonus: 0
+    meteorShowerChanceBonus: 0
+    meteorShowerCountBonus: 0
+    vacuumChanceBonus: 0
+    vacuumCountBonus: 0
+    lockChanceReduction: 0
+    scoreMultiplierBonus: 0
+    bonusGraceMoves: 0
+    bonusMaxHealth: 0
+    healAmount: 0
+    bonusKebabTapDamage: 0
+    graceMoveChanceBonus: 0
+    colorEffects: []
+    description: "20% chance per match."
+    cost: 36
+  - randomSpecialChanceBonus: 0
+    igniteOnMatchChanceBonus: 0
+    combineOnMatchChanceBonus: 0
+    chainLightningChanceBonus: 0
+    chainLightningHitCountBonus: 0
+    tensionSpinChanceBonus: 0.07
+    magnetPulseChanceBonus: 0
+    magnetPulseHitCountBonus: 0
+    meteorShowerChanceBonus: 0
+    meteorShowerCountBonus: 0
+    vacuumChanceBonus: 0
+    vacuumCountBonus: 0
+    lockChanceReduction: 0
+    scoreMultiplierBonus: 0
+    bonusGraceMoves: 0
+    bonusMaxHealth: 0
+    healAmount: 0
+    bonusKebabTapDamage: 0
+    graceMoveChanceBonus: 0
+    colorEffects: []
+    description: "27% chance per match."
+    cost: 45

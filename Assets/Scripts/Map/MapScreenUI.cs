@@ -57,6 +57,12 @@ public class MapScreenUI : MonoBehaviour
     [SerializeField] private bool fillAvailableSpace = true;
     [Tooltip("How much of the free height the three rows spread across.")]
     [Range(0.3f, 1f)] [SerializeField] private float verticalFill = 0.9f;
+    [Tooltip("Where the current position sits, as a fraction of the map's height from the bottom (0.5 = centred). " +
+             "The whole map moves with it.")]
+    [Range(0.2f, 0.5f)] [SerializeField] private float currentRowHeight = 0.333f;
+    [Tooltip("The previous stop is never pushed lower than this (px from the bottom), so it stays on screen - " +
+             "the path behind you gets shorter instead.")]
+    [SerializeField] private float minPreviousRowY = 110f;
     [Tooltip("Space kept free at the left and right edges when spreading the choices.")]
     [SerializeField] private float sidePadding = 150f;
     [Tooltip("Never spread two neighbouring choices further apart than this.")]
@@ -158,6 +164,15 @@ public class MapScreenUI : MonoBehaviour
     [Tooltip("Put in front of the stage label on small-board stages.")]
     [SerializeField] private string compactPrefix = "Mini ";
 
+    [Header("Active Powerups Bar")]
+    [Tooltip("Strip showing the powerups you own, colored by family. Leave empty to have one built " +
+             "automatically along the bottom of the map panel.")]
+    [SerializeField] private ActivePowerupsBar activePowerupsBar;
+    [SerializeField] private bool autoBuildPowerupsBar = true;
+    [Tooltip("Top edge of the auto-built bar, as a fraction of the map panel's height. The map's scroll " +
+             "area is pushed up to start just above it.")]
+    [Range(0.05f, 0.3f)] [SerializeField] private float powerupsBarTop = 0.115f;
+
     private class NodeView
     {
         public RectTransform rt;
@@ -249,11 +264,33 @@ public class MapScreenUI : MonoBehaviour
 
         hideVersion++; // cancels the clean-up of a hide that's still animating out
         RefreshSubtitle();
+        EnsurePowerupsBar();
         UIAnim.SetActive(mapPanel, true);
+        if (activePowerupsBar != null) activePowerupsBar.Refresh();
         Rebuild(mapManager.PreviousNode, mapManager.CurrentNode, evt.Choices);
     }
 
     private void HandleNodeEntered(MapNodeEnteredEvent evt) => HidePanel();
+
+    /// <summary>Builds the active-powerups bar along the bottom of the map panel the first time the
+    /// map opens (unless one is assigned), and moves the map's scroll area up so they don't overlap.
+    /// Runs before Rebuild so the node layout already fits the smaller area.</summary>
+    private void EnsurePowerupsBar()
+    {
+        if (activePowerupsBar != null || !autoBuildPowerupsBar || mapPanel == null) return;
+        var panelRt = mapPanel.transform as RectTransform;
+        if (panelRt == null) return;
+
+        activePowerupsBar = ActivePowerupsBar.Create(panelRt, new Vector2(0.03f, 0.012f),
+            new Vector2(0.97f, powerupsBarTop), subtitleText != null ? subtitleText : coinText);
+
+        if (scrollRect != null)
+        {
+            var srt = (RectTransform)scrollRect.transform;
+            float bottom = powerupsBarTop + 0.006f;
+            if (srt.anchorMin.y < bottom) srt.anchorMin = new Vector2(srt.anchorMin.x, bottom);
+        }
+    }
 
     private StageManager stageManagerCache;
     private Board boardCache;
@@ -386,8 +423,12 @@ public class MapScreenUI : MonoBehaviour
         mapRoot.anchorMax = Vector2.one;
         mapRoot.offsetMin = mapRoot.offsetMax = Vector2.zero;
 
-        float baseY = (contentHeight - rowSpacing * 2f) * 0.5f;
-        float RowY(int row) => baseY + row * rowSpacing;
+        // Current row sits about a third of the way up (not centred), so there's more room for the road ahead.
+        float centredY = contentHeight * 0.5f;
+        float currentY = Mathf.Min(centredY, Mathf.Max(contentHeight * currentRowHeight, minPreviousRowY + 60f));
+        float previousY = Mathf.Max(minPreviousRowY, currentY - rowSpacing);
+        float choicesY = Mathf.Min(currentY + rowSpacing, contentHeight - edgePadding * 0.5f);
+        float RowY(int row) => row == 0 ? previousY : row == 1 ? currentY : choicesY;
 
         // Positions: previous (row 0), current (row 1), choices spread across row 2.
         if (previous != null) nodePositions[previous.id] = Jittered(previous.id, 0f, RowY(0));

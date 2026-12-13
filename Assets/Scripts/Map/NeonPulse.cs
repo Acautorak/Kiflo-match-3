@@ -22,6 +22,16 @@ public class NeonPulse : MonoBehaviour
 
     private void Awake() => img = GetComponent<Image>();
 
+    /// <summary>Locks the glow to one color (e.g. a powerup family color), turning off the A/B
+    /// alternation. Safe to call before or after OnEnable.</summary>
+    public void SetColor(Color color)
+    {
+        color.a = 1f;
+        colorA = color;
+        alternateByParentIndex = false;
+        baseColor = color;
+    }
+
     private void OnEnable()
     {
         bool b = alternateByParentIndex && transform.parent != null && transform.parent.GetSiblingIndex() % 2 == 1;

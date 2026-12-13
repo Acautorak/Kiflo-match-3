@@ -122,7 +122,7 @@ public class ShopScreenUI : MonoBehaviour
 
             int index = i; // capture per-slot, not the loop variable
             bool canAfford = wallet != null && wallet.CanAfford(offer.price);
-            slot.Bind(offer.powerup, offer.price, offer.stock, offer.maxStock, canAfford, () => shop.Purchase(index));
+            slot.Bind(offer, canAfford, () => shop.Purchase(index));
         }
 
         int rerollCost = shop.RerollCost;

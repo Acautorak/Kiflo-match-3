@@ -27,8 +27,18 @@ public class PowerupChoiceSlotUI : MonoBehaviour
         assigned = powerup;
         onSelected = onSelectedCallback;
 
-        if (titleText != null) titleText.text = powerup != null ? powerup.title : string.Empty;
-        if (descriptionText != null) descriptionText.text = powerup != null ? powerup.description : string.Empty;
+        // Show the level this pick would grant (and that level's text), not just the general blurb.
+        int nextLevel = 1;
+        if (powerup != null)
+        {
+            var stats = FindAnyObjectByType<PlayerRunStats>();
+            nextLevel = (stats != null ? stats.GetPowerupLevel(powerup) : 0) + 1;
+        }
+        string badge = powerup != null ? powerup.LevelLabel(nextLevel) : "";
+        if (titleText != null)
+            titleText.text = powerup == null ? string.Empty
+                : string.IsNullOrEmpty(badge) ? powerup.title : $"{powerup.title} <size=70%>{badge}</size>";
+        if (descriptionText != null) descriptionText.text = powerup != null ? powerup.DescriptionForLevel(nextLevel) : string.Empty;
         if (iconImage != null)
         {
             iconImage.sprite = powerup != null ? powerup.icon : null;

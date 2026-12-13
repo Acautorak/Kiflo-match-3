@@ -1,0 +1,146 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7843c50a404db474a904c3972baeb8ab, type: 3}
+  m_Name: StaticCharge
+  m_EditorClassIdentifier: Assembly-CSharp::PowerupDefinition
+  title: "Static Charge"
+  description: "Charged tiles call lightning when they're cleared."
+  icon: {fileID: 21300000, guid: 1db1d06d5524d8c43a09f9304a22d78d, type: 3}
+  weight: 6
+  family: 1
+  requiresAnyOf: []
+  repeatable: 0
+  levels:
+  - randomSpecialChanceBonus: 0
+    igniteOnMatchChanceBonus: 0
+    combineOnMatchChanceBonus: 0
+    chainLightningChanceBonus: 0
+    chainLightningHitCountBonus: 0
+    tensionSpinChanceBonus: 0
+    magnetPulseChanceBonus: 0
+    magnetPulseHitCountBonus: 0
+    meteorShowerChanceBonus: 0
+    meteorShowerCountBonus: 0
+    vacuumChanceBonus: 0
+    vacuumCountBonus: 0
+    lockChanceReduction: 0
+    scoreMultiplierBonus: 0
+    bonusGraceMoves: 0
+    bonusMaxHealth: 0
+    healAmount: 0
+    bonusKebabTapDamage: 0
+    graceMoveChanceBonus: 0
+    staticChargePerProcBonus: 1
+    staticChargeAtStageStartBonus: 2
+    overloadForkChanceBonus: 0
+    overloadForkHitsBonus: 0
+    overloadForkDepthBonus: 0
+    lightningTargetsFrozenBonus: 0
+    lightningExtraIceDamageBonus: 0
+    lightningThawChargesBonus: 0
+    capacitorThresholdBonus: 0
+    colorEffects: []
+    description: "Stages start with 2 charged tiles. Clearing a charged tile calls lightning. Each lightning charges 1 tile."
+    cost: 20
+  - randomSpecialChanceBonus: 0
+    igniteOnMatchChanceBonus: 0
+    combineOnMatchChanceBonus: 0
+    chainLightningChanceBonus: 0
+    chainLightningHitCountBonus: 0
+    tensionSpinChanceBonus: 0
+    magnetPulseChanceBonus: 0
+    magnetPulseHitCountBonus: 0
+    meteorShowerChanceBonus: 0
+    meteorShowerCountBonus: 0
+    vacuumChanceBonus: 0
+    vacuumCountBonus: 0
+    lockChanceReduction: 0
+    scoreMultiplierBonus: 0
+    bonusGraceMoves: 0
+    bonusMaxHealth: 0
+    healAmount: 0
+    bonusKebabTapDamage: 0
+    graceMoveChanceBonus: 0
+    staticChargePerProcBonus: 1
+    staticChargeAtStageStartBonus: 0
+    overloadForkChanceBonus: 0
+    overloadForkHitsBonus: 0
+    overloadForkDepthBonus: 0
+    lightningTargetsFrozenBonus: 0
+    lightningExtraIceDamageBonus: 0
+    lightningThawChargesBonus: 0
+    capacitorThresholdBonus: 0
+    colorEffects: []
+    description: "Each lightning charges 2 tiles."
+    cost: 28
+  - randomSpecialChanceBonus: 0
+    igniteOnMatchChanceBonus: 0
+    combineOnMatchChanceBonus: 0
+    chainLightningChanceBonus: 0
+    chainLightningHitCountBonus: 0
+    tensionSpinChanceBonus: 0
+    magnetPulseChanceBonus: 0
+    magnetPulseHitCountBonus: 0
+    meteorShowerChanceBonus: 0
+    meteorShowerCountBonus: 0
+    vacuumChanceBonus: 0
+    vacuumCountBonus: 0
+    lockChanceReduction: 0
+    scoreMultiplierBonus: 0
+    bonusGraceMoves: 0
+    bonusMaxHealth: 0
+    healAmount: 0
+    bonusKebabTapDamage: 0
+    graceMoveChanceBonus: 0
+    staticChargePerProcBonus: 0
+    staticChargeAtStageStartBonus: 2
+    overloadForkChanceBonus: 0
+    overloadForkHitsBonus: 0
+    overloadForkDepthBonus: 0
+    lightningTargetsFrozenBonus: 0
+    lightningExtraIceDamageBonus: 0
+    lightningThawChargesBonus: 0
+    capacitorThresholdBonus: 0
+    colorEffects: []
+    description: "Stages start with 4 charged tiles."
+    cost: 36
+  - randomSpecialChanceBonus: 0
+    igniteOnMatchChanceBonus: 0
+    combineOnMatchChanceBonus: 0
+    chainLightningChanceBonus: 0
+    chainLightningHitCountBonus: 0
+    tensionSpinChanceBonus: 0
+    magnetPulseChanceBonus: 0
+    magnetPulseHitCountBonus: 0
+    meteorShowerChanceBonus: 0
+    meteorShowerCountBonus: 0
+    vacuumChanceBonus: 0
+    vacuumCountBonus: 0
+    lockChanceReduction: 0
+    scoreMultiplierBonus: 0
+    bonusGraceMoves: 0
+    bonusMaxHealth: 0
+    healAmount: 0
+    bonusKebabTapDamage: 0
+    graceMoveChanceBonus: 0
+    staticChargePerProcBonus: 1
+    staticChargeAtStageStartBonus: 0
+    overloadForkChanceBonus: 0
+    overloadForkHitsBonus: 0
+    overloadForkDepthBonus: 0
+    lightningTargetsFrozenBonus: 0
+    lightningExtraIceDamageBonus: 0
+    lightningThawChargesBonus: 0
+    capacitorThresholdBonus: 0
+    colorEffects: []
+    description: "Each lightning charges 3 tiles."
+    cost: 45

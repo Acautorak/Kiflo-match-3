@@ -70,6 +70,11 @@ public class BossStageController : MonoBehaviour
     [SerializeField] private Vector2 fuseOffset = new Vector2(0.3f, -0.3f);
     [SerializeField] private Color fuseColor = new Color(1f, 0.85f, 0.3f);
     [SerializeField] private Color fuseLastColor = new Color(1f, 0.3f, 0.3f);
+    [Tooltip("Dark outline around the fuse number (TMP outline, 0-1).")]
+    [Range(0f, 0.5f)] [SerializeField] private float fuseOutline = 0.28f;
+    [Tooltip("Size of the round badge behind the number, in world units. 0 = no badge.")]
+    [Min(0f)] [SerializeField] private float fuseBadgeSize = 0.46f;
+    [SerializeField] private Color fuseBadgeRing = new Color(1f, 0.78f, 0.25f);
 
     private bool active;
     private bool moveLimit;
@@ -82,8 +87,15 @@ public class BossStageController : MonoBehaviour
     private bool tintCaptured;
     private Tween tintTween;
     private readonly List<(Symbol symbol, TextMeshPro label)> fuses = new List<(Symbol, TextMeshPro)>();
+    private Material fuseMaterial;
+    private static Sprite badgeDisc, badgeRing;
 
     public bool IsBossActive => active;
+
+    private void OnDestroy()
+    {
+        if (fuseMaterial != null) Destroy(fuseMaterial);
+    }
 
     private void Awake()
     {
@@ -292,15 +304,75 @@ public class BossStageController : MonoBehaviour
         label.fontStyle = FontStyles.Bold;
         label.fontSize = fuseFontSize;
         label.rectTransform.sizeDelta = new Vector2(1f, 1f);
-        label.outlineWidth = 0.3f;
-        label.outlineColor = new Color32(0, 0, 0, 255);
+        label.textWrappingMode = TextWrappingModes.NoWrap;
+        // Outline: setting outlineWidth alone does nothing on the game font's mobile SDF shader (its
+        // outline is behind the OUTLINE_ON keyword), so the labels get a shared material with it on.
+        label.fontSharedMaterial = FuseMaterial(label);
         var sr = symbol.GetComponentInChildren<SpriteRenderer>();
-        if (sr != null)
+        int layer = sr != null ? sr.sortingLayerID : 0;
+        int order = sr != null ? sr.sortingOrder + 50 : 50;
+        label.sortingLayerID = layer;
+        label.sortingOrder = order;
+
+        // Casino-style badge behind the number: dark disc with a gold ring (red on the last move).
+        if (fuseBadgeSize > 0f)
         {
-            label.sortingLayerID = sr.sortingLayerID;
-            label.sortingOrder = sr.sortingOrder + 50;
+            EnsureBadgeSprites();
+            var disc = NewBadgeLayer("Badge", go.transform, badgeDisc, new Color(0.12f, 0.02f, 0.05f, 0.92f), layer, order - 2);
+            NewBadgeLayer("Ring", disc.transform, badgeRing, fuseBadgeRing, layer, order - 1);
         }
         fuses.Add((symbol, label));
+    }
+
+    private SpriteRenderer NewBadgeLayer(string name, Transform parent, Sprite sprite, Color color, int layer, int order)
+    {
+        var go = new GameObject(name);
+        go.transform.SetParent(parent, false);
+        go.transform.localPosition = new Vector3(0f, 0f, 0.001f);
+        if (name == "Badge") go.transform.localScale = Vector3.one * fuseBadgeSize;
+        var sr = go.AddComponent<SpriteRenderer>();
+        sr.sprite = sprite;
+        sr.color = color;
+        sr.sortingLayerID = layer;
+        sr.sortingOrder = order;
+        return sr;
+    }
+
+    private Material FuseMaterial(TextMeshPro label)
+    {
+        if (fuseMaterial != null) return fuseMaterial;
+        fuseMaterial = new Material(label.fontSharedMaterial) { name = "Boss Fuse (outlined)" };
+        fuseMaterial.EnableKeyword(ShaderUtilities.Keyword_Outline);
+        fuseMaterial.SetFloat(ShaderUtilities.ID_OutlineWidth, fuseOutline);
+        fuseMaterial.SetColor(ShaderUtilities.ID_OutlineColor, new Color(0.08f, 0f, 0.02f, 1f));
+        fuseMaterial.SetFloat(ShaderUtilities.ID_FaceDilate, 0.1f);
+        return fuseMaterial;
+    }
+
+    /// <summary>Builds the badge's disc and ring sprites once (soft-edged, 1 unit across).</summary>
+    private static void EnsureBadgeSprites()
+    {
+        if (badgeDisc != null && badgeRing != null) return;
+        const int n = 128;
+        var discTex = new Texture2D(n, n, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, name = "FuseBadgeDisc" };
+        var ringTex = new Texture2D(n, n, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, name = "FuseBadgeRing" };
+        var discPx = new Color32[n * n];
+        var ringPx = new Color32[n * n];
+        float c = (n - 1) * 0.5f, edge = 1.5f;
+        for (int y = 0; y < n; y++)
+        for (int x = 0; x < n; x++)
+        {
+            float r = Mathf.Sqrt((x - c) * (x - c) + (y - c) * (y - c));
+            float disc = Mathf.Clamp01((c - 1f - r) / edge);
+            float ring = Mathf.Clamp01((c - 1f - r) / edge) * Mathf.Clamp01((r - (c - 13f)) / edge);
+            float shine = 0.75f + 0.25f * Mathf.Clamp01((y - c) / c + 0.5f); // lighter on top
+            discPx[y * n + x] = new Color(1f, 1f, 1f, disc);
+            ringPx[y * n + x] = new Color(shine, shine, shine, ring);
+        }
+        discTex.SetPixels32(discPx); discTex.Apply();
+        ringTex.SetPixels32(ringPx); ringTex.Apply();
+        badgeDisc = Sprite.Create(discTex, new Rect(0, 0, n, n), new Vector2(0.5f, 0.5f), n);
+        badgeRing = Sprite.Create(ringTex, new Rect(0, 0, n, n), new Vector2(0.5f, 0.5f), n);
     }
 
     private void RefreshFuses()
@@ -318,6 +390,14 @@ public class BossStageController : MonoBehaviour
             int left = Mathf.Max(0, fuse - symbol.MadnessMovesSurvived);
             label.text = left.ToString();
             label.color = left <= 1 ? fuseLastColor : fuseColor;
+            var ring = label.transform.Find("Badge/Ring");
+            if (ring != null && ring.TryGetComponent(out SpriteRenderer ringSr))
+                ringSr.color = left <= 1 ? fuseLastColor : fuseBadgeRing;
+            if (left <= 1)
+            {
+                label.transform.DOKill(true);
+                label.transform.DOPunchScale(Vector3.one * 0.35f, 0.4f, 6);
+            }
         }
     }
 

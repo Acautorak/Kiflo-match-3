@@ -111,6 +111,8 @@ public class Symbol : MonoBehaviour
     private Coroutine danceRoutine;
 
     public int LockLayers { get; private set; }
+    /// <summary>Layers the current lock started with - the ice cracks as LockLayers drops below it.</summary>
+    public int LockStartLayers { get; private set; }
     public LockBehavior LockBehaviorMode { get; private set; } = LockBehavior.None;
     public int MovesPerLayer { get; private set; }
     public int MovesUntilNextAutoUnlock { get; private set; }
@@ -188,10 +190,12 @@ public class Symbol : MonoBehaviour
         LockGravity gravity = LockGravity.BoardDefault)
     {
         LockLayers = Mathf.Max(0, layers);
+        LockStartLayers = LockLayers;
         LockBehaviorMode = LockLayers > 0 ? behavior : LockBehavior.None;
         LockGravityMode = LockLayers > 0 ? gravity : LockGravity.BoardDefault;
         MovesPerLayer = Mathf.Max(1, movesPerLayer);
         MovesUntilNextAutoUnlock = MovesPerLayer;
+        lockLastHitTime = -100f;
         UpdateLockVisual();
     }
 
@@ -200,10 +204,12 @@ public class Symbol : MonoBehaviour
         LockGravity gravity = LockGravity.BoardDefault)
     {
         LockLayers = Mathf.Max(0, layers);
+        LockStartLayers = LockLayers; // not saved - a resumed tile starts uncracked
         LockBehaviorMode = LockLayers > 0 ? behavior : LockBehavior.None;
         LockGravityMode = LockLayers > 0 ? gravity : LockGravity.BoardDefault;
         MovesPerLayer = Mathf.Max(1, movesPerLayer);
         MovesUntilNextAutoUnlock = movesUntilNextAutoUnlock;
+        lockLastHitTime = -100f;
         UpdateLockVisual();
     }
 
@@ -212,6 +218,7 @@ public class Symbol : MonoBehaviour
     {
         if (LockLayers <= 0) return true;
         LockLayers--;
+        lockLastHitTime = Time.timeSinceLevelLoad; // ice flashes + cracks further
         if (LockLayers <= 0)
         {
             LockBehaviorMode = LockBehavior.None;
@@ -231,16 +238,39 @@ public class Symbol : MonoBehaviour
         if (LockBehaviorMode != LockBehavior.Temporary || LockLayers <= 0) return false;
 
         MovesUntilNextAutoUnlock--;
-        if (MovesUntilNextAutoUnlock > 0) return false;
+        if (MovesUntilNextAutoUnlock > 0) { UpdateLockIce(); return false; } // ice melts a bit more
 
         RemoveLockLayer();
         return true;
+    }
+
+    // --- Static Charge (see StormSystem): 0 = none, 1 = charged, 2 = supercharged (Capacitor).
+    // Lives on the symbol so it falls with gravity; SymbolSpawner.Despawn resets it to 0.
+    public int ChargeLevel { get; private set; }
+    private StaticChargeOverlay chargeOverlay;
+
+    /// <summary>Sets this tile's Static Charge level and shows/hides its crackle overlay (built
+    /// lazily the first time). StormSystem decides who gets charged; clearing a charged tile
+    /// calls lightning (see MatchResolver's discharge loop).</summary>
+    public void SetCharge(int level)
+    {
+        ChargeLevel = Mathf.Clamp(level, 0, 2);
+        if (ChargeLevel > 0 && chargeOverlay == null)
+            chargeOverlay = StaticChargeOverlay.Create(transform, spriteRenderer);
+        if (chargeOverlay != null) chargeOverlay.SetLevel(ChargeLevel);
     }
 
     // --- Burning status (see BurningSystem) - modeled directly on the Lock API just above:
     // SetBurning is the SetLock equivalent, TickBurning is the TickTemporaryLock equivalent.
     public bool IsBurning { get; private set; }
     public int MovesUntilBurnOut { get; private set; }
+
+    /// <summary>Flames, glow, embers and moves-left pips around a burning tile (built on first
+    /// ignite). The art itself burns in the OutlineGlow shader via _BurnAmount.</summary>
+    private BurningTileFX burnFx;
+
+    /// <summary>The symbol's main art renderer (for effects that sort around it).</summary>
+    public SpriteRenderer ArtRenderer => spriteRenderer;
 
     // Total duration the current burn started with, so TickBurning can compute a 0-1 progress
     // for the shader (_BurnAmount) rather than just an absolute moves-remaining count. Set fresh
@@ -271,6 +301,25 @@ public class Symbol : MonoBehaviour
         if (IsBurning) burnTotalMoves = MovesUntilBurnOut;
         if (burningOverlay != null) burningOverlay.SetActive(IsBurning);
         ApplyBurnAmount(IsBurning ? IgniteStartAmount : 0f);
+
+        if (IsBurning)
+        {
+            if (burnFx == null) burnFx = BurningTileFX.Create(transform, spriteRenderer);
+            burnFx.Show(MovesUntilBurnOut);
+        }
+        else if (burnFx != null) burnFx.Hide();
+    }
+
+    /// <summary>The burn-out itself: the art dissolves into ash along a white-hot front (shader
+    /// _BurnAmount 1 -> 2) while swelling slightly, then `onDone` runs (BurningSystem despawns it).
+    /// The tile has already left the grid when this starts.</summary>
+    public void PlayBurnAway(System.Action onDone, float duration = 0.45f)
+    {
+        if (burnFx != null) burnFx.Hide();
+        transform.DOKill();
+        transform.DOScale(Vector3.one * 1.12f, duration).SetEase(Ease.OutQuad).SetLink(gameObject);
+        DOVirtual.Float(1f, 2f, duration, ApplyBurnAmount).SetEase(Ease.InQuad).SetLink(gameObject)
+            .OnComplete(() => onDone?.Invoke());
     }
 
     /// <summary>Call once per accepted player move (see BurningSystem.TickAllBurningTiles).
@@ -287,11 +336,13 @@ public class Symbol : MonoBehaviour
         MovesUntilBurnOut--;
         float progress = burnTotalMoves > 0 ? 1f - Mathf.Clamp01((float)MovesUntilBurnOut / burnTotalMoves) : 1f;
         ApplyBurnAmount(Mathf.Max(IgniteStartAmount, progress));
+        if (burnFx != null) burnFx.SetMovesLeft(MovesUntilBurnOut);
 
         if (MovesUntilBurnOut > 0) return false;
 
         IsBurning = false;
         if (burningOverlay != null) burningOverlay.SetActive(false);
+        if (burnFx != null) burnFx.Hide();
         return true;
     }
 
@@ -448,15 +499,7 @@ public class Symbol : MonoBehaviour
         var material = lockFrameMaterialOverride != null ? lockFrameMaterialOverride : GetSharedLockFrameMaterial();
         if (material == null) return false;
 
-        if (lockFrameSprite == null)
-        {
-            var tex = new Texture2D(4, 4, TextureFormat.RGBA32, false) { name = "LockFrameWhite" };
-            var white = new Color32[16];
-            for (int i = 0; i < white.Length; i++) white[i] = new Color32(255, 255, 255, 255);
-            tex.SetPixels32(white);
-            tex.Apply();
-            lockFrameSprite = Sprite.Create(tex, new Rect(0, 0, 4, 4), new Vector2(0.5f, 0.5f), 4f); // 1x1 unit
-        }
+        if (lockFrameSprite == null) CreateLockFrameSprite();
 
         var go = new GameObject("LockFrame");
         go.transform.SetParent(transform, false);
@@ -469,6 +512,17 @@ public class Symbol : MonoBehaviour
         lockFrameRenderer.sharedMaterial = material;
         lockFrameSeed = Random.value;
         return true;
+    }
+
+    /// <summary>1x1-unit white quad shared by the lock frame and the ice.</summary>
+    private static void CreateLockFrameSprite()
+    {
+        var tex = new Texture2D(4, 4, TextureFormat.RGBA32, false) { name = "LockFrameWhite" };
+        var white = new Color32[16];
+        for (int i = 0; i < white.Length; i++) white[i] = new Color32(255, 255, 255, 255);
+        tex.SetPixels32(white);
+        tex.Apply();
+        lockFrameSprite = Sprite.Create(tex, new Rect(0, 0, 4, 4), new Vector2(0.5f, 0.5f), 4f); // 1x1 unit
     }
 
     /// <summary>Symbol sprite's size in this transform's local units (child scale accounted for).</summary>
@@ -500,14 +554,85 @@ public class Symbol : MonoBehaviour
         return sharedLockFrameMaterial;
     }
 
+    [Header("Ice (shader, created at runtime)")]
+    [Tooltip("Draw frozen tiles with the Match3/IceBlock shader (frozen inside the frame, shines, cracks " +
+             "as it takes hits, temporary locks melt) instead of the overlay sprite. The material per lock " +
+             "behaviour comes from the LockVisualConfig (Ice Material); empty there = the old overlay sprite.")]
+    [SerializeField] private bool useIceShader = true;
+
+    private static readonly int IceDamageId = Shader.PropertyToID("_Damage");
+    private static readonly int IceHitTimeId = Shader.PropertyToID("_HitTime");
+    private static readonly int IceMeltId = Shader.PropertyToID("_Melt");
+    private SpriteRenderer lockIceRenderer;
+    private MaterialPropertyBlock lockIceBlock;
+    private float lockLastHitTime = -100f;
+
+    private Material CurrentIceMaterial()
+    {
+        if (!useIceShader || !IsLocked) return null;
+        if (lockVisualConfig != null) return lockVisualConfig.GetIceMaterial(LockBehaviorMode);
+        return Resources.Load<Material>(LockBehaviorMode == LockBehavior.Permanent ? "IceBlock Black" : "IceBlock");
+    }
+
+    /// <summary>Shows/updates the ice shader over a locked tile. Returns true if the ice is showing
+    /// (the old overlay sprite then stays hidden).</summary>
+    private bool UpdateLockIce()
+    {
+        var material = CurrentIceMaterial();
+        if (material == null)
+        {
+            if (lockIceRenderer != null) lockIceRenderer.gameObject.SetActive(false);
+            return false;
+        }
+
+        if (lockIceRenderer == null)
+        {
+            if (lockFrameSprite == null) CreateLockFrameSprite();
+            var go = new GameObject("LockIce");
+            go.transform.SetParent(transform, false);
+            go.transform.localPosition = new Vector3(0f, 0f, -0.005f);
+            float size = (lockFrameTileSize > 0f ? lockFrameTileSize : MeasureTileSize()) * LockFrameQuadScale;
+            go.transform.localScale = new Vector3(size, size, 1f);
+            lockIceRenderer = go.AddComponent<SpriteRenderer>();
+            lockIceRenderer.sprite = lockFrameSprite;
+            if (lockFrameSeed == 0f) lockFrameSeed = Random.value;
+        }
+
+        lockIceRenderer.gameObject.SetActive(true);
+        if (lockIceRenderer.sharedMaterial != material) lockIceRenderer.sharedMaterial = material;
+        if (spriteRenderer != null)
+        {
+            // Over the symbol (and its ice overlay slot), under the lock frame.
+            int baseOrder = spriteRenderer.sortingOrder;
+            if (lockOverlayRenderer != null) baseOrder = Mathf.Max(baseOrder, lockOverlayRenderer.sortingOrder);
+            lockIceRenderer.sortingLayerID = spriteRenderer.sortingLayerID;
+            lockIceRenderer.sortingOrder = baseOrder + Mathf.Max(1, lockFrameSortingOffset - 1);
+        }
+
+        float damage = LockStartLayers > 0 ? Mathf.Clamp01((LockStartLayers - LockLayers) / (float)LockStartLayers) : 0f;
+        float melt = LockBehaviorMode == LockBehavior.Temporary && MovesPerLayer > 0
+            ? Mathf.Clamp01(1f - MovesUntilNextAutoUnlock / (float)MovesPerLayer)
+            : 0f;
+        lockIceBlock ??= new MaterialPropertyBlock();
+        lockIceRenderer.GetPropertyBlock(lockIceBlock);
+        lockIceBlock.SetFloat(LockFrameSeedId, lockFrameSeed);
+        lockIceBlock.SetFloat(LockFrameLayersId, LockLayers);
+        lockIceBlock.SetFloat(IceDamageId, damage);
+        lockIceBlock.SetFloat(IceHitTimeId, lockLastHitTime);
+        lockIceBlock.SetFloat(IceMeltId, melt);
+        lockIceRenderer.SetPropertyBlock(lockIceBlock);
+        return true;
+    }
+
     private void UpdateLockVisual()
     {
         UpdateLockFrame();
+        bool ice = UpdateLockIce();
         if (lockOverlay == null) return;
 
-        // Core behavior: just wake it up or put it back to sleep.
-        lockOverlay.SetActive(IsLocked);
-        if (!IsLocked) return;
+        // Core behavior: just wake it up or put it back to sleep (the ice shader replaces it).
+        lockOverlay.SetActive(IsLocked && !ice);
+        if (!IsLocked || ice) return;
 
         // Optional bonus: if you've wired a renderer + config, pick art per layer/behavior too.
         if (lockOverlayRenderer != null && lockVisualConfig != null)

@@ -16,9 +16,20 @@ public class LockVisualConfig : ScriptableObject
         public LockBehavior behavior;
         [Tooltip("Index 0 = overlay shown with 1 layer remaining, index 1 = 2 layers, etc.")]
         public Sprite[] overlayByLayerCount;
+        [Tooltip("Ice shader material (Match3/IceBlock) drawn over the tile instead of the overlay sprite: " +
+                 "frozen look that cracks as the tile takes hits. Empty = use the overlay sprites above.")]
+        public Material iceMaterial;
     }
 
     public LockVisual[] visuals;
+
+    /// <summary>The ice material for this behaviour, or null to fall back to the overlay sprites.</summary>
+    public Material GetIceMaterial(LockBehavior behavior)
+    {
+        foreach (var v in visuals)
+            if (v.behavior == behavior) return v.iceMaterial;
+        return null;
+    }
 
     public Sprite GetOverlaySprite(LockBehavior behavior, int layersRemaining)
     {

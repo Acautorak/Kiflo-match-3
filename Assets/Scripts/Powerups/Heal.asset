@@ -12,14 +12,32 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 7843c50a404db474a904c3972baeb8ab, type: 3}
   m_Name: Heal
   m_EditorClassIdentifier: Assembly-CSharp::PowerupDefinition
-  title: Heal
-  description: Heal 1 hp
+  title: "Heal"
+  description: "Patch yourself up right now."
   icon: {fileID: 21300000, guid: a6b5c37c0eaa6af41b3c7861185859c2, type: 3}
-  weight: 1
-  randomSpecialChanceBonus: 0
-  lockChanceReduction: 0
-  scoreMultiplierBonus: 0
-  bonusGraceMoves: 0
-  bonusMaxHealth: 0
-  healAmount: 1
-  colorEffects: []
+  weight: 4
+  family: 5
+  repeatable: 1
+  levels:
+  - randomSpecialChanceBonus: 0
+    igniteOnMatchChanceBonus: 0
+    combineOnMatchChanceBonus: 0
+    chainLightningChanceBonus: 0
+    chainLightningHitCountBonus: 0
+    tensionSpinChanceBonus: 0
+    magnetPulseChanceBonus: 0
+    magnetPulseHitCountBonus: 0
+    meteorShowerChanceBonus: 0
+    meteorShowerCountBonus: 0
+    vacuumChanceBonus: 0
+    vacuumCountBonus: 0
+    lockChanceReduction: 0
+    scoreMultiplierBonus: 0
+    bonusGraceMoves: 0
+    bonusMaxHealth: 0
+    healAmount: 2
+    bonusKebabTapDamage: 0
+    graceMoveChanceBonus: 0
+    colorEffects: []
+    description: "Heal 2 HP now."
+    cost: 12

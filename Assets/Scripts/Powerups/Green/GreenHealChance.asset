@@ -12,19 +12,118 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 7843c50a404db474a904c3972baeb8ab, type: 3}
   m_Name: GreenHealChance
   m_EditorClassIdentifier: Assembly-CSharp::PowerupDefinition
-  title: Green Heal Chance
-  description: On Match
+  title: "Green Heart"
+  description: "Matching green tiles can heal you and score more."
   icon: {fileID: 21300000, guid: f0648a101de8c564b9e39bf5df860178, type: 3}
-  weight: 1
-  randomSpecialChanceBonus: 0
-  lockChanceReduction: 0
-  scoreMultiplierBonus: 0
-  bonusGraceMoves: 0
-  bonusMaxHealth: 0
-  healAmount: 0
-  colorEffects:
-  - color: 2
-    scoreMultiplierBonus: 0.01
-    flatScoreBonusPerCell: 1
-    healChanceBonus: 0.01
-    healAmountOnMatch: 0
+  weight: 2
+  family: 5
+  repeatable: 0
+  levels:
+  - randomSpecialChanceBonus: 0
+    igniteOnMatchChanceBonus: 0
+    combineOnMatchChanceBonus: 0
+    chainLightningChanceBonus: 0
+    chainLightningHitCountBonus: 0
+    tensionSpinChanceBonus: 0
+    magnetPulseChanceBonus: 0
+    magnetPulseHitCountBonus: 0
+    meteorShowerChanceBonus: 0
+    meteorShowerCountBonus: 0
+    vacuumChanceBonus: 0
+    vacuumCountBonus: 0
+    lockChanceReduction: 0
+    scoreMultiplierBonus: 0
+    bonusGraceMoves: 0
+    bonusMaxHealth: 0
+    healAmount: 0
+    bonusKebabTapDamage: 0
+    graceMoveChanceBonus: 0
+    colorEffects:
+    - color: 2
+      scoreMultiplierBonus: 0.1
+      flatScoreBonusPerCell: 2
+      healChanceBonus: 0.12
+      healAmountOnMatch: 1
+    description: "Matching green: 12% chance to heal 1 HP. Green tiles score +10%."
+    cost: 20
+  - randomSpecialChanceBonus: 0
+    igniteOnMatchChanceBonus: 0
+    combineOnMatchChanceBonus: 0
+    chainLightningChanceBonus: 0
+    chainLightningHitCountBonus: 0
+    tensionSpinChanceBonus: 0
+    magnetPulseChanceBonus: 0
+    magnetPulseHitCountBonus: 0
+    meteorShowerChanceBonus: 0
+    meteorShowerCountBonus: 0
+    vacuumChanceBonus: 0
+    vacuumCountBonus: 0
+    lockChanceReduction: 0
+    scoreMultiplierBonus: 0
+    bonusGraceMoves: 0
+    bonusMaxHealth: 0
+    healAmount: 0
+    bonusKebabTapDamage: 0
+    graceMoveChanceBonus: 0
+    colorEffects:
+    - color: 2
+      scoreMultiplierBonus: 0.1
+      flatScoreBonusPerCell: 0
+      healChanceBonus: 0.08
+      healAmountOnMatch: 0
+    description: "Green heal chance 20%. Green tiles score +20%."
+    cost: 28
+  - randomSpecialChanceBonus: 0
+    igniteOnMatchChanceBonus: 0
+    combineOnMatchChanceBonus: 0
+    chainLightningChanceBonus: 0
+    chainLightningHitCountBonus: 0
+    tensionSpinChanceBonus: 0
+    magnetPulseChanceBonus: 0
+    magnetPulseHitCountBonus: 0
+    meteorShowerChanceBonus: 0
+    meteorShowerCountBonus: 0
+    vacuumChanceBonus: 0
+    vacuumCountBonus: 0
+    lockChanceReduction: 0
+    scoreMultiplierBonus: 0
+    bonusGraceMoves: 0
+    bonusMaxHealth: 0
+    healAmount: 0
+    bonusKebabTapDamage: 0
+    graceMoveChanceBonus: 0
+    colorEffects:
+    - color: 2
+      scoreMultiplierBonus: 0
+      flatScoreBonusPerCell: 2
+      healChanceBonus: 0
+      healAmountOnMatch: 1
+    description: "Green heals restore 2 HP."
+    cost: 36
+  - randomSpecialChanceBonus: 0
+    igniteOnMatchChanceBonus: 0
+    combineOnMatchChanceBonus: 0
+    chainLightningChanceBonus: 0
+    chainLightningHitCountBonus: 0
+    tensionSpinChanceBonus: 0
+    magnetPulseChanceBonus: 0
+    magnetPulseHitCountBonus: 0
+    meteorShowerChanceBonus: 0
+    meteorShowerCountBonus: 0
+    vacuumChanceBonus: 0
+    vacuumCountBonus: 0
+    lockChanceReduction: 0
+    scoreMultiplierBonus: 0
+    bonusGraceMoves: 0
+    bonusMaxHealth: 0
+    healAmount: 0
+    bonusKebabTapDamage: 0
+    graceMoveChanceBonus: 0
+    colorEffects:
+    - color: 2
+      scoreMultiplierBonus: 0.2
+      flatScoreBonusPerCell: 0
+      healChanceBonus: 0.1
+      healAmountOnMatch: 0
+    description: "Green heal chance 30%. Green tiles score +40%."
+    cost: 45

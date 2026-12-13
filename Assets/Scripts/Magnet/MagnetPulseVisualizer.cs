@@ -1,138 +1,130 @@
 using System.Collections;
-using System.Collections.Generic;
+using DG.Tweening;
 using UnityEngine;
 
 /// <summary>
-/// Placeholder Magnet Pulse visual - no art/shader dependency, same philosophy as
-/// ChainLightningVisualizer/TensionSpinVisualizer. The pulled tile's own sprite already carries
-/// most of the read (see MatchResolver.TriggerMagnetPulse - it's a real Symbol flying via MoveTo,
-/// not an abstract effect), so this only adds a bit of extra juice on top: a fading streak tracing
-/// the flight path, synced to the tile's actual flight duration, and a quick "snap" pop where it
-/// lands.
-///
-/// Drop this on any always-loaded object (e.g. next to the other two placeholder visualizers) and
-/// it just works - it listens for MagnetPulseFlightEvent over EventBus. Nothing else in the
-/// codebase references this class - when real VFX are ready, delete or disable this component and
-/// hook the same event from the new system instead.
+/// Magnet Pulse, kept simple: the painted horseshoe magnet hovers over the landing cell with a
+/// soft glow behind that tile, the flying tile leaves one smooth red-to-blue trail (on the
+/// resolver's InOutSine path), and when it lands the magnet gives a little tug down and the
+/// glow flares once. Listens to MagnetPulseFlightEvent over EventBus.
 /// </summary>
 public class MagnetPulseVisualizer : MonoBehaviour
 {
-    [Header("Streak")]
-    [SerializeField] private Color streakColor = new Color(0.85f, 0.4f, 1f, 0.8f);
-    [Min(0f)] [SerializeField] private float streakWidth = 0.08f;
-    [Tooltip("How many extra jittered midpoints the streak gets between its two endpoints. 0 = a straight line.")]
-    [Min(0)] [SerializeField] private int jaggedSegments = 2;
-    [Tooltip("Max random perpendicular offset applied to each jittered midpoint, in world units.")]
-    [Min(0f)] [SerializeField] private float jaggedness = 0.1f;
+    [Header("Colours")]
+    [SerializeField] private Color northColor = new Color(1f, 0.25f, 0.35f, 1f);
+    [SerializeField] private Color southColor = new Color(0.3f, 0.55f, 1f, 1f);
+    [SerializeField] private Color glowColor = new Color(0.85f, 0.45f, 1f, 1f);
 
-    [Header("Landing Pop")]
-    [SerializeField] private Color popColor = new Color(0.85f, 0.4f, 1f, 0.9f);
-    [Min(0f)] [SerializeField] private float popMaxScale = 0.9f;
-    [Min(0.01f)] [SerializeField] private float popDuration = 0.2f;
+    [Header("Trail")]
+    [Min(0.01f)] [SerializeField] private float trailWidth = 0.22f;
+    [Tooltip("How far (in 0..1 of the flight) the trail's tail lags the tile.")]
+    [Range(0.05f, 1f)] [SerializeField] private float tailLag = 0.45f;
+    [Min(2)] [SerializeField] private int trailPoints = 16;
+
+    [Header("Magnet & glow")]
+    [Tooltip("Magnet width in world units (about one cell).")]
+    [Min(0.1f)] [SerializeField] private float magnetSize = 0.9f;
+    [Min(0.1f)] [SerializeField] private float glowSize = 1.6f;
+    [Tooltip("Optional: replaces the painted magnet.")]
+    [SerializeField] private Sprite magnetSprite;
 
     [Header("Sorting")]
-    [Tooltip("Sorting layer both the streak and the landing pop render on. Set this to a layer AT OR ABOVE your symbol sprites, since this is meant to read as a quick highlight on top of the flight, not a background glow.")]
     [SortingLayer] [SerializeField] private string sortingLayerName = "Default";
     [SerializeField] private int sortingOrder = 50;
+    [Tooltip("Order for the glow behind the landing tile: above the tile backgrounds, below the symbol art.")]
+    [SerializeField] private int behindSortingOrder = -1;
 
-    private Sprite whiteSprite;
-
-    private void Awake()
-    {
-        var texture = Texture2D.whiteTexture;
-        whiteSprite = Sprite.Create(texture, new Rect(0f, 0f, texture.width, texture.height), new Vector2(0.5f, 0.5f), texture.width);
-    }
+    private Material TrailFlow => KifloVFXKit.EnergyLine(EnergyMode.Flow, 6f, new Vector2(5f, 2f), 3f, 0.1f, 1.8f);
 
     private void OnEnable() => EventBus.Subscribe<MagnetPulseFlightEvent>(OnFlight);
     private void OnDisable() => EventBus.Unsubscribe<MagnetPulseFlightEvent>(OnFlight);
 
     private void OnFlight(MagnetPulseFlightEvent evt)
     {
-        float duration = Mathf.Max(0.05f, evt.Duration);
-        StartCoroutine(PlayStreak(evt.FromWorld, evt.ToWorld, duration));
-        StartCoroutine(PlayLandingPop(evt.ToWorld, duration));
+        float d = Mathf.Max(0.05f, evt.Duration);
+        StartCoroutine(Trail(evt.FromWorld, evt.ToWorld, d));
+        StartCoroutine(Landing(evt.ToWorld, d));
     }
 
-    /// <summary>A jittered line that fades out over the tile's own flight duration, tracing where
-    /// it's headed - same jitter approach as ChainLightningVisualizer's bolt, just fading
-    /// continuously instead of popping in/out at fixed lifetimes, since this needs to track a
-    /// specific tile's actual travel time rather than an instant zap.</summary>
-    private IEnumerator PlayStreak(Vector3 from, Vector3 to, float duration)
+    private static float InOutSine(float x) => -(Mathf.Cos(Mathf.PI * x) - 1f) * 0.5f;
+
+    // ------------------------------------------------------------------ trail
+
+    private IEnumerator Trail(Vector3 from, Vector3 to, float duration)
     {
-        var go = new GameObject("MagnetPulseStreak (placeholder)");
-        go.transform.SetParent(transform, worldPositionStays: true);
+        var root = new GameObject("MagnetTrail").transform;
+        root.SetParent(transform, false);
+        var glow = KifloVFXKit.MakeLine(root, "Glow", glowColor, trailWidth * 2.2f, sortingLayerName, sortingOrder, TrailFlow);
+        var body = KifloVFXKit.MakeLine(root, "Body", Color.white, trailWidth, sortingLayerName, sortingOrder + 1, TrailFlow);
+        var g = new Gradient();
+        g.SetKeys(new[] { new GradientColorKey(southColor, 0f), new GradientColorKey(northColor, 1f) },
+                  new[] { new GradientAlphaKey(0f, 0f), new GradientAlphaKey(1f, 1f) });
+        body.colorGradient = g;
+        var pts = new Vector3[trailPoints];
 
-        var lr = go.AddComponent<LineRenderer>();
-        lr.material = new Material(Shader.Find("Sprites/Default"));
-        lr.startWidth = lr.endWidth = streakWidth;
-        lr.useWorldSpace = true;
-        lr.numCapVertices = 2;
-        lr.sortingLayerName = sortingLayerName;
-        lr.sortingOrder = sortingOrder;
-
-        var points = new List<Vector3> { from };
-        var direction = to - from;
-        var perpendicular = direction.sqrMagnitude > 0.0001f
-            ? Vector3.Cross(direction.normalized, Vector3.forward)
-            : Vector3.up;
-
-        for (int i = 1; i <= jaggedSegments; i++)
+        float total = duration * (1f + tailLag), t = 0f;
+        while (t < total)
         {
-            float t = i / (float)(jaggedSegments + 1);
-            var point = Vector3.Lerp(from, to, t) + perpendicular * Random.Range(-jaggedness, jaggedness);
-            points.Add(point);
+            float head = InOutSine(Mathf.Clamp01(t / duration));
+            float tail = InOutSine(Mathf.Clamp01((t - duration * tailLag) / duration));
+            Vector3 a = Vector3.LerpUnclamped(from, to, tail), b = Vector3.LerpUnclamped(from, to, head);
+            for (int i = 0; i < pts.Length; i++) pts[i] = Vector3.Lerp(a, b, i / (float)(pts.Length - 1));
+            glow.positionCount = body.positionCount = pts.Length;
+            glow.SetPositions(pts);
+            body.SetPositions(pts);
+
+            float fade = t > duration ? 1f - (t - duration) / (duration * tailLag) : 1f;
+            glow.startColor = KifloVFXKit.WithAlpha(glowColor, 0f);
+            glow.endColor = KifloVFXKit.WithAlpha(glowColor, 0.5f * fade);
+            body.widthMultiplier = Mathf.Lerp(0.5f, 1f, fade);
+            t += Time.deltaTime;
+            yield return null;
         }
-        points.Add(to);
+        Destroy(root.gameObject);
+    }
 
-        lr.positionCount = points.Count;
-        lr.SetPositions(points.ToArray());
+    // ------------------------------------------------------------------ magnet + glow
 
-        float elapsed = 0f;
-        while (elapsed < duration)
+    private IEnumerator Landing(Vector3 at, float duration)
+    {
+        var root = new GameObject("MagnetLanding").transform;
+        root.SetParent(transform, false);
+        root.position = at;
+
+        var glow = KifloVFXKit.MakeSprite(root, "Glow", KifloVFXKit.Glow, KifloVFXKit.WithAlpha(glowColor, 0f), Vector3.zero, Vector2.one * glowSize, sortingLayerName, behindSortingOrder, true);
+        glow.DOFade(0.7f, Mathf.Min(0.2f, duration * 0.5f)).SetLink(glow.gameObject);
+
+        SpriteRenderer magnet = null;
+        var art = magnetSprite != null ? magnetSprite : KifloVFXKit.Art("magnet");
+        float scale = magnetSize * KifloVFXKit.UnitScale(art);
+        Vector3 hover = new Vector3(0f, magnetSize * 0.75f, 0f);
+        if (art != null)
         {
-            float alpha = streakColor.a * (1f - elapsed / duration);
-            var c = streakColor;
-            c.a = alpha;
-            lr.startColor = lr.endColor = c;
+            magnet = KifloVFXKit.MakeSprite(root, "Magnet", art, Color.white, hover, Vector2.zero, sortingLayerName, sortingOrder + 5, false);
+            magnet.transform.DOScale(scale, 0.16f).SetEase(Ease.OutBack, 2f).SetLink(magnet.gameObject);
+        }
 
-            elapsed += Time.deltaTime;
+        // Hover with a gentle bob while the tile flies in.
+        float t = 0f;
+        while (t < duration)
+        {
+            if (magnet != null) magnet.transform.localPosition = hover + Vector3.up * (0.03f * Mathf.Sin(t * 10f));
+            glow.transform.localScale = Vector3.one * glowSize * (1f + 0.06f * Mathf.Sin(t * 12f));
+            t += Time.deltaTime;
             yield return null;
         }
 
-        Destroy(go);
-    }
-
-    /// <summary>A quick scale-up-then-fade pop timed to land exactly when the real tile arrives
-    /// (see MagnetPulseFlightEvent.Duration), reading as a little "snap into place" beat.</summary>
-    private IEnumerator PlayLandingPop(Vector3 position, float delay)
-    {
-        if (delay > 0f) yield return new WaitForSeconds(delay);
-
-        var go = new GameObject("MagnetPulseLandingPop (placeholder)");
-        go.transform.SetParent(transform, worldPositionStays: true);
-        go.transform.position = position;
-
-        var sr = go.AddComponent<SpriteRenderer>();
-        sr.sprite = whiteSprite;
-        sr.color = popColor;
-        sr.sortingLayerName = sortingLayerName;
-        sr.sortingOrder = sortingOrder;
-
-        float elapsed = 0f;
-        while (elapsed < popDuration)
+        // Landed: a little tug down, the glow flares once, then everything fades.
+        var seq = DOTween.Sequence().SetLink(root.gameObject);
+        seq.Append(glow.transform.DOScale(glowSize * 1.35f, 0.12f).SetEase(Ease.OutCubic));
+        seq.Join(glow.DOFade(1f, 0.08f));
+        if (magnet != null)
         {
-            float t = elapsed / popDuration;
-            float scale = popMaxScale * Mathf.Sin(t * Mathf.PI); // ramps up then back down to 0, peaking mid-way
-            go.transform.localScale = new Vector3(scale, scale, 1f);
-
-            var c = sr.color;
-            c.a = popColor.a * (1f - t);
-            sr.color = c;
-
-            elapsed += Time.deltaTime;
-            yield return null;
+            seq.Join(magnet.transform.DOLocalMoveY(hover.y - 0.18f, 0.08f).SetEase(Ease.InQuad));
+            seq.Append(magnet.transform.DOLocalMoveY(hover.y, 0.12f).SetEase(Ease.OutQuad));
+            seq.Join(magnet.transform.DOScale(0f, 0.22f).SetEase(Ease.InBack).SetDelay(0.05f));
         }
-
-        Destroy(go);
+        seq.Insert(0.12f, glow.DOFade(0f, 0.3f).SetEase(Ease.InQuad));
+        seq.OnComplete(() => Destroy(root.gameObject));
     }
 }

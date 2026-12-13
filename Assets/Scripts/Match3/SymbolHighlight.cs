@@ -12,6 +12,12 @@ using UnityEngine;
 ///   red danger look with a faster pulse.
 /// - Pops in when a tile becomes special/Oddball; follows the tile's fades and squashes.
 ///
+/// - Oddballs: their icon (the Madness overlay) is fitted inside the plate, and while Oddballs
+///   are wildcards the plain symbol underneath is hidden - it used to peek out behind the icon.
+/// - Sorting: a highlighted tile's art is lifted one order above normal tiles' art, so a special
+///   or Oddball always draws over a normal neighbour when they overlap (falling, swapping, merging)
+///   instead of flickering. Its own layers each get a separate order + a tiny depth step, so the
+///   glow and rays never fight either.
 /// Lives on the Symbol prefab root. Watches the Symbol's state each frame (cheap) instead of being
 /// called by it, so pooling, spawning, conversion and save-resume all just work.
 /// </summary>
@@ -29,6 +35,15 @@ public class SymbolHighlight : MonoBehaviour
     [SerializeField] private Sprite frameSprite;
     [Tooltip("Optional additive material for the glow (Kiflo/FX Additive). Empty = normal blending.")]
     [SerializeField] private Material glowMaterial;
+
+    [Tooltip("The Madness icon renderer (the 'MadnessOverlay' child). Found automatically if empty.")]
+    [SerializeField] private SpriteRenderer madnessIcon;
+
+    [Header("Oddball icon")]
+    [Tooltip("Oddball icon size in cells (fits inside the plate).")]
+    [SerializeField] private float oddballIconSize = 0.76f;
+    [Tooltip("Hide the plain symbol under an Oddball's icon while Oddballs match as wildcards (its colour doesn't matter then).")]
+    [SerializeField] private bool hideBaseUnderOddball = true;
 
     [Header("What gets highlighted")]
     [SerializeField] private bool highlightSpecials = true;
@@ -77,6 +92,11 @@ public class SymbolHighlight : MonoBehaviour
     private float appear = 1f;
     private float seed;
     private float rayAngle;
+    private int artBaseOrder;
+    private bool artLifted;
+    private bool artHidden;
+    private Vector3 iconBaseScale = Vector3.one;
+    private bool iconFitted;
 
     private void Awake()
     {
@@ -86,6 +106,13 @@ public class SymbolHighlight : MonoBehaviour
             var fg = transform.Find("Foreground");
             if (fg != null) art = fg.GetComponent<SpriteRenderer>();
         }
+        if (art != null) artBaseOrder = art.sortingOrder;
+        if (madnessIcon == null)
+        {
+            var mo = transform.Find("MadnessOverlay");
+            if (mo != null) madnessIcon = mo.GetComponent<SpriteRenderer>();
+        }
+        if (madnessIcon != null) iconBaseScale = madnessIcon.transform.localScale;
         seed = Random.value * 10f;
         rayAngle = Random.value * 360f;
     }
@@ -94,7 +121,43 @@ public class SymbolHighlight : MonoBehaviour
     {
         // Pooled: come back clean.
         mode = Mode.None;
+        LiftArt(false);
+        OddballArt(false);
         if (root != null) root.gameObject.SetActive(false);
+    }
+
+    /// <summary>Oddball look: icon fitted inside the plate, plain symbol underneath hidden (wildcards).</summary>
+    private void OddballArt(bool on)
+    {
+        bool fit = on && madnessIcon != null && madnessIcon.sprite != null;
+        if (fit)
+        {
+            Vector3 size = madnessIcon.sprite.bounds.size;
+            float max = Mathf.Max(size.x, size.y);
+            if (max > 0.0001f) madnessIcon.transform.localScale = Vector3.one * (oddballIconSize / max);
+            iconFitted = true;
+        }
+        else if (iconFitted && madnessIcon != null)
+        {
+            madnessIcon.transform.localScale = iconBaseScale;
+            iconFitted = false;
+        }
+
+        bool wildcards = Board.Instance == null || Board.Instance.TreatMadnessSymbolsAsWildcards;
+        bool hide = fit && hideBaseUnderOddball && wildcards;
+        if (art != null && hide != artHidden)
+        {
+            art.enabled = !hide;
+            artHidden = hide;
+        }
+    }
+
+    /// <summary>Highlighted tiles' art sits one order above normal tiles' art.</summary>
+    private void LiftArt(bool lift)
+    {
+        if (art == null || artLifted == lift) return;
+        artLifted = lift;
+        art.sortingOrder = artBaseOrder + (lift ? 1 : 0);
     }
 
     private void LateUpdate()
@@ -121,6 +184,8 @@ public class SymbolHighlight : MonoBehaviour
         shownDef = symbol.MadnessDefinition;
         isBoss = shownDef != null && shownDef.name.Contains("Boss");
 
+        LiftArt(mode != Mode.None);
+        OddballArt(mode == Mode.Oddball);
         if (mode == Mode.None)
         {
             if (root != null) root.gameObject.SetActive(false);
@@ -165,10 +230,11 @@ public class SymbolHighlight : MonoBehaviour
         {
             int baseOrder = art.sortingOrder;
             int layer = art.sortingLayerID;
+            // One order each (glow and rays used to share one and flickered against each other).
             Sort(frame, layer, baseOrder - 1);
             Sort(plate, layer, baseOrder - 2);
             Sort(rays, layer, baseOrder - 3);
-            Sort(glow, layer, baseOrder - 3);
+            Sort(glow, layer, baseOrder - 4);
         }
 
         float speed = isBoss ? pulseSpeed * 2.2f : pulseSpeed;
@@ -231,6 +297,8 @@ public class SymbolHighlight : MonoBehaviour
     {
         var go = new GameObject(name);
         go.transform.SetParent(root, false);
+        // Tiny depth step per layer (further back = drawn first) as a tie-breaker against other tiles.
+        go.transform.localPosition = new Vector3(0f, 0f, 0.0005f * (5 - root.childCount));
         var sr = go.AddComponent<SpriteRenderer>();
         sr.sprite = sprite;
         // Sprites are imported at 1 unit across; sizes above are in cells.

@@ -75,8 +75,14 @@ public class SymbolSpawner
         return symbolPrefab;
     }
 
+    /// <summary>Run stats, for Favorite Color (set by Board).</summary>
+    public PlayerRunStats RunStats { get; set; }
+
     public SymbolType RandomType()
     {
+        // Favorite Color (Vitality): some new tiles take the colour of your best Heart.
+        if (RunStats != null && RunStats.TryGetFavoriteColor(out var favorite, out float chance) && Random.value < chance)
+            return favorite;
         var values = System.Enum.GetValues(typeof(SymbolType));
         return (SymbolType)values.GetValue(Random.Range(0, values.Length));
     }
@@ -159,6 +165,8 @@ public class SymbolSpawner
         // overlay/countdown that has nothing to do with whatever ignites it this time (if
         // anything). BurningSystem decides fresh whether/when to ignite a newly-spawned instance.
         instance.SetBurning(0);
+        // Same for Static Charge (StormSystem) - a pooled tile must not come back out charged.
+        instance.SetCharge(0);
 
         // Same reasoning again for Madness state: ClearCell fires a Madness Symbol's
         // onClearedEffects when it's matched but never itself calls ClearMadness (that's a

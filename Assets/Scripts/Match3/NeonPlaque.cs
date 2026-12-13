@@ -17,6 +17,8 @@ public class NeonPlaque : MonoBehaviour
     [Tooltip("Space between the text and the plaque edge.")]
     [SerializeField] private Vector2 padding = new Vector2(56f, 20f);
     [SerializeField] private Vector2 minSize = new Vector2(320f, 90f);
+    [Tooltip("Room kept between the plaque and the top of its parent (the HUD band / screen edge) for the neon edge and bulbs.")]
+    [SerializeField] private float edgeRoom = 30f;
 
     [Header("Marquee bulbs")]
     [SerializeField] private Sprite bulbSprite;
@@ -29,7 +31,6 @@ public class NeonPlaque : MonoBehaviour
 
     private RectTransform rt;
     private CanvasGroup group;
-    private string lastText;
     private Vector2 size, bulbsFor;
     private RectTransform bulbRoot;
     private readonly List<(Image core, Image halo)> bulbs = new List<(Image, Image)>();
@@ -53,20 +54,34 @@ public class NeonPlaque : MonoBehaviour
         group.blocksRaycasts = false;
         if (want == 0f) return;
 
-        if (target.text != lastText)
-        {
-            lastText = target.text;
-            var box = target.rectTransform.rect.size;
-            Vector2 pref = target.GetPreferredValues(target.text, box.x, box.y);
-            pref = Vector2.Min(pref, box);
-            size = Vector2.Max(pref + padding * 2f, minSize);
-        }
-
-        // Centre on the text and match its size (snap to 8-unit steps so bulbs don't rebuild every digit).
         var trt = target.rectTransform;
+        Vector3 centre = trt.localPosition + (Vector3)Vector2.Scale(trt.rect.center, trt.localScale); // plaque is a sibling of the text
+        Vector2 box = trt.rect.size;
+
+        // Fit inside the text's box AND below the top of the parent (HUD band), leaving room for the
+        // neon edge + bulbs - the band shrinks when the board is tall, and the plaque used to poke
+        // off the top of the screen.
+        float maxH = box.y;
+        if (rt.parent is RectTransform prt) maxH = Mathf.Min(maxH, 2f * (prt.rect.yMax - edgeRoom - centre.y));
+        maxH = Mathf.Max(maxH, 36f);
+        float maxW = Mathf.Max(box.x, minSize.x);
+
+        // The text auto-sizes inside the plaque's padding (margins), so it can never run past the
+        // plaque's edges.
+        float padY = Mathf.Min(padding.y, maxH * 0.2f);
+        var margin = new Vector4(padding.x, Mathf.Max(0f, (box.y - maxH) * 0.5f) + padY, padding.x,
+                                 Mathf.Max(0f, (box.y - maxH) * 0.5f) + padY);
+        if ((target.margin - margin).sqrMagnitude > 0.25f) target.margin = margin;
+
+        // Hug what's actually rendered (re-checked every frame: auto-size changes with the band).
+        Vector2 tb = target.textBounds.size;
+        size = new Vector2(Mathf.Clamp(tb.x + padding.x * 2f, minSize.x, maxW),
+                           Mathf.Clamp(tb.y + padY * 2f, Mathf.Min(minSize.y, maxH), maxH));
+
+        // Centre on the text (snap to 8-unit steps so bulbs don't rebuild every digit).
         rt.anchorMin = rt.anchorMax = rt.pivot = new Vector2(0.5f, 0.5f);
-        rt.localPosition = trt.localPosition + (Vector3)Vector2.Scale(trt.rect.center, trt.localScale); // plaque is a sibling of the text
-        Vector2 snapped = new Vector2(Mathf.Ceil(size.x / 8f) * 8f, Mathf.Ceil(size.y / 8f) * 8f);
+        rt.localPosition = centre;
+        Vector2 snapped = new Vector2(Mathf.Min(Mathf.Ceil(size.x / 8f) * 8f, maxW), Mathf.Min(Mathf.Ceil(size.y / 8f) * 8f, maxH));
         rt.sizeDelta = snapped;
         if ((snapped - bulbsFor).sqrMagnitude > 1f) BuildBulbs(snapped);
 

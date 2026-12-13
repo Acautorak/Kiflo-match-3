@@ -54,6 +54,11 @@ public class BurningSystem
     /// when SparkPrefab is assigned.</summary>
     public float SparkArcHeight { get; set; } = 0.75f;
 
+    /// <summary>Most tiles that can be burning at once from SPREADING fire (Wildfire, Thaw,
+    /// Phoenix). The normal Ignite roll and Madness ignites ignore it. Keeps a big Pyro build
+    /// from setting the whole board alight.</summary>
+    public int MaxSpreadBurningTiles { get; set; } = 14;
+
     public BurningSystem(GridModel grid, SymbolSpawner spawner, Board board, PlayerRunStats playerRunStats)
     {
         this.grid = grid;
@@ -190,22 +195,135 @@ public class BurningSystem
     /// </summary>
     public bool TickAllBurningTiles()
     {
-        bool anyBurntOut = false;
-
+        // Snapshot first: anything that catches fire during this tick (Thaw, Wildfire) starts
+        // counting down from the NEXT move instead of losing a move instantly.
+        var burning = new List<(Vector2Int pos, Symbol symbol)>();
         for (int x = 0; x < grid.Width; x++)
             for (int y = 0; y < grid.Height; y++)
             {
                 var occ = grid[x, y].Occupant;
-                if (occ == null || !occ.IsBurning) continue;
-
-                bool burntOut = occ.TickBurning();
-                if (!burntOut) continue;
-
-                CollectBurntTile(new Vector2Int(x, y), occ);
-                anyBurntOut = true;
+                if (occ != null && occ.IsBurning) burning.Add((new Vector2Int(x, y), occ));
             }
 
-        return anyBurntOut;
+        bool boardChanged = ThawAroundFires(burning);
+
+        foreach (var (pos, occ) in burning)
+        {
+            if (grid[pos.x, pos.y].Occupant != occ || !occ.IsBurning) continue;
+            if (!occ.TickBurning()) continue;
+
+            CollectBurntTile(pos, occ);
+            boardChanged = true;
+        }
+
+        return boardChanged;
+    }
+
+    /// <summary>
+    /// Thaw (Pyro): every burning tile melts one layer of ice off the frozen tiles beside it
+    /// (ThawRange 1 = the 4 beside it, 2 = all 8). With ThawIgnites, a tile melted fully free
+    /// catches fire. Returns true if any tile was fully freed (gravity may need to run).
+    /// </summary>
+    private bool ThawAroundFires(List<(Vector2Int pos, Symbol symbol)> burning)
+    {
+        int range = playerRunStats != null ? playerRunStats.ThawRange : 0;
+        if (range <= 0 || burning.Count == 0) return false;
+
+        bool anyFreed = false;
+        var melted = new HashSet<Vector2Int>(); // one layer per tile per move, however many fires touch it
+        foreach (var (center, _) in burning)
+            for (int dx = -1; dx <= 1; dx++)
+                for (int dy = -1; dy <= 1; dy++)
+                {
+                    if (dx == 0 && dy == 0) continue;
+                    if (range < 2 && dx != 0 && dy != 0) continue; // range 1: no diagonals
+                    var p = new Vector2Int(center.x + dx, center.y + dy);
+                    if (!grid.InBounds(p) || !melted.Add(p)) continue;
+                    var occ = grid[p].Occupant;
+                    if (occ == null || !occ.IsLocked) continue;
+
+                    bool freed = occ.RemoveLockLayer();
+                    EventBus.Publish(new LockLayerRemovedEvent(p, occ.LockLayers, triggeredByMatch: false, freed));
+                    if (!freed) continue;
+                    anyFreed = true;
+                    if (playerRunStats.ThawIgnites && CanSpreadTo(occ)) IgniteTile(p, occ);
+                }
+        return anyFreed;
+    }
+
+    /// <summary>Phoenix (Pyro): sets `count` random tiles on fire at once.</summary>
+    public void IgniteRandomTiles(int count)
+    {
+        var candidates = new List<Vector2Int>();
+        for (int x = 0; x < grid.Width; x++)
+            for (int y = 0; y < grid.Height; y++)
+            {
+                var occ = grid[x, y].Occupant;
+                if (occ != null && !occ.IsLocked && !occ.IsBurning) candidates.Add(new Vector2Int(x, y));
+            }
+        for (int i = 0; i < count && candidates.Count > 0; i++)
+        {
+            int idx = Random.Range(0, candidates.Count);
+            var p = candidates[idx];
+            candidates.RemoveAt(idx);
+            if (CanSpreadTo(grid[p].Occupant)) IgniteTile(p, grid[p].Occupant);
+        }
+    }
+
+    /// <summary>Crater (Cosmic -> Pyro bridge): sets up to `count` tiles bordering `region` on fire
+    /// (not inside it, not in `exclude`). Ignites instantly - the region is about to clear and
+    /// gravity would move a spark's target before it landed.</summary>
+    public void IgniteAround(IList<Vector2Int> region, int count, HashSet<Vector2Int> exclude)
+    {
+        if (count <= 0 || region == null) return;
+        var inRegion = new HashSet<Vector2Int>(region);
+        var ring = new List<Vector2Int>();
+        foreach (var c in region)
+            for (int dx = -1; dx <= 1; dx++)
+                for (int dy = -1; dy <= 1; dy++)
+                {
+                    var p = new Vector2Int(c.x + dx, c.y + dy);
+                    if (!grid.InBounds(p) || inRegion.Contains(p) || ring.Contains(p)) continue;
+                    if (exclude != null && exclude.Contains(p)) continue;
+                    var occ = grid[p].Occupant;
+                    if (occ != null && !occ.IsLocked && !occ.IsBurning) ring.Add(p);
+                }
+
+        for (int i = 0; i < count && ring.Count > 0; i++)
+        {
+            int idx = Random.Range(0, ring.Count);
+            var p = ring[idx];
+            ring.RemoveAt(idx);
+            if (CanSpreadTo(grid[p].Occupant)) IgniteTile(p, grid[p].Occupant);
+        }
+    }
+
+    /// <summary>Wildfire (Pyro): a tile burning out may set its neighbours alight.</summary>
+    private void SpreadWildfire(Vector2Int from)
+    {
+        if (playerRunStats == null) return;
+        float chance = playerRunStats.WildfireChance;
+        int spread = playerRunStats.WildfireSpread;
+        if (chance <= 0f || spread <= 0) return;
+
+        var neighbours = GetEligibleNeighbors(from);
+        for (int i = 0; i < spread && neighbours.Count > 0; i++)
+        {
+            int idx = Random.Range(0, neighbours.Count);
+            var p = neighbours[idx];
+            neighbours.RemoveAt(idx);
+            if (Random.value < chance && CanSpreadTo(grid[p].Occupant)) IgniteTile(p, grid[p].Occupant);
+        }
+    }
+
+    private bool CanSpreadTo(Symbol symbol)
+    {
+        if (symbol == null || symbol.IsLocked || symbol.IsBurning) return false;
+        int burningNow = 0;
+        for (int x = 0; x < grid.Width; x++)
+            for (int y = 0; y < grid.Height; y++)
+                if (grid[x, y].Occupant != null && grid[x, y].Occupant.IsBurning) burningNow++;
+        return burningNow < MaxSpreadBurningTiles;
     }
 
     /// <summary>
@@ -228,9 +346,25 @@ public class BurningSystem
         // multiplier for free, same as any other match).
         EventBus.Publish(new SymbolMatchedEvent(type, pos));
 
-        board.AddBonusScore(ScorePerBurntTile);
+        int kindlingScore = playerRunStats != null ? playerRunStats.KindlingScore : 0;
+        board.AddBonusScore(ScorePerBurntTile + kindlingScore);
+
+        // Kindling (Pyro): every tile that burns out pays coins.
+        int coins = playerRunStats != null ? playerRunStats.KindlingCoins : 0;
+        if (coins > 0 && CurrencyManager.Instance != null) CurrencyManager.Instance.Add(coins, "Kindling");
 
         grid[pos.x, pos.y].Occupant = null;
-        spawner.Despawn(symbol);
+
+        // Wildfire (Pyro): the fire may jump to its neighbours as it goes out.
+        SpreadWildfire(pos);
+
+        // Burn-out: a flare of flame and embers, and the tile crumbles to ash (shader dissolve)
+        // before it's pooled. The cell is already empty, so gravity doesn't wait for this.
+        BurningTileFX.PlayBurnOutFlare(symbol.transform.position, symbol.ArtRenderer);
+        symbol.PlayBurnAway(() =>
+        {
+            symbol.ResetVisualState(); // the burn-away swells the tile - pool it at normal size
+            spawner.Despawn(symbol);
+        });
     }
 }

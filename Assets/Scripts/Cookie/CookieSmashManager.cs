@@ -208,10 +208,13 @@ public class CookieSmashManager : MonoBehaviour
         string fortune = fortuneTextPool != null ? fortuneTextPool.PickRandom() : "...";
 
         if (fortunePanel != null)
-            fortunePanel.Show(fortune, grantedPowerup, EndFeatureMode);
+            fortunePanel.Show(fortune, grantedPowerup, EndFeatureMode, lastGrantedLevel);
         else
             EndFeatureMode(); // no panel assigned - reward's already applied, just close out
     }
+
+    /// <summary>Level applied by the last RollAndApplyReward (shown on the fortune panel).</summary>
+    private int lastGrantedLevel;
 
     /// <summary>Rolls one weighted-random powerup from rewardPool and applies it immediately -
     /// same weighted-pick shape as MadnessSystem.PickWeightedOption (cumulative-weight roll over
@@ -222,31 +225,38 @@ public class CookieSmashManager : MonoBehaviour
     /// is unassigned or empty.</summary>
     private PowerupDefinition RollAndApplyReward()
     {
+        lastGrantedLevel = 0;
         if (rewardPool == null || rewardPool.powerups == null || rewardPool.powerups.Length == 0)
             return null;
 
-        float total = 0f;
+        // Maxed powerups have nothing left to give - leave them out of the roll.
+        var eligible = new System.Collections.Generic.List<PowerupDefinition>();
         foreach (var p in rewardPool.powerups)
-            if (p != null) total += Mathf.Max(0f, p.weight);
+            if (p != null && p.IsOfferableTo(playerRunStats))
+                eligible.Add(p);
+        if (eligible.Count == 0) return null;
+
+        float total = 0f;
+        foreach (var p in eligible)
+            total += Mathf.Max(0f, p.weight);
         if (total <= 0f) return null;
 
         float roll = Random.Range(0f, total);
         float cumulative = 0f;
         PowerupDefinition picked = null;
-        foreach (var p in rewardPool.powerups)
+        foreach (var p in eligible)
         {
-            if (p == null) continue;
             cumulative += Mathf.Max(0f, p.weight);
             if (roll <= cumulative) { picked = p; break; }
         }
-        picked ??= rewardPool.powerups[rewardPool.powerups.Length - 1];
+        picked ??= eligible[eligible.Count - 1];
         if (picked == null) return null;
 
-        Debug.Log($"[CookieSmashManager] Rolled and applied reward powerup: '{picked.title}' ({picked.name})");
-        picked.Apply(playerRunStats, playerHealth);
+        lastGrantedLevel = picked.ApplyNextLevel(playerRunStats, playerHealth);
+        Debug.Log($"[CookieSmashManager] Rolled and applied reward powerup: '{picked.title}' ({picked.name}) Lv{lastGrantedLevel}");
         // Reuses the same event the stage-clear powerup screen publishes on a real pick, so any
         // global listener (toast UI, analytics) reacts to a Cookie Smash grant identically.
-        EventBus.Publish(new PowerupSelectedEvent(picked));
+        EventBus.Publish(new PowerupSelectedEvent(picked, lastGrantedLevel));
         return picked;
     }
 

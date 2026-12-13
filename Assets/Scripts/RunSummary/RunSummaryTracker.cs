@@ -81,7 +81,8 @@ public class RunSummaryTracker : MonoBehaviour
 
     private void HandlePowerupSelected(PowerupSelectedEvent evt)
     {
-        if (evt.Powerup != null) powerupsCollected.Add(evt.Powerup);
+        // One icon per powerup - buying Lv2/Lv3 of something you already have shouldn't add duplicates.
+        if (evt.Powerup != null && !powerupsCollected.Contains(evt.Powerup)) powerupsCollected.Add(evt.Powerup);
     }
 
     // PlayerMoveEvent.MoveCount resets per stage (see its own doc comment - "the running total

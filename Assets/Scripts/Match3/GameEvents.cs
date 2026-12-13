@@ -208,7 +208,13 @@ public readonly struct PowerupChoicesOfferedEvent
 public readonly struct PowerupSelectedEvent
 {
     public readonly PowerupDefinition Powerup;
-    public PowerupSelectedEvent(PowerupDefinition powerup) => Powerup = powerup;
+    /// <summary>The level that was just applied (1 = first purchase). 0 if unknown.</summary>
+    public readonly int Level;
+    public PowerupSelectedEvent(PowerupDefinition powerup, int level = 0)
+    {
+        Powerup = powerup;
+        Level = level;
+    }
 }
 
 /// <summary>Fired when a Madness Symbol is cleared (matched or caught in a special), after its onClearedEffects have run.</summary>
@@ -286,6 +292,19 @@ public readonly struct SymbolsRandomizedEvent
     {
         Positions = positions;
         NewColors = newColors;
+    }
+}
+
+/// <summary>Phoenix (Pyro powerup) saved the player from a lethal hit. Board sets FireTiles
+/// random tiles on fire and plays the rise effect.</summary>
+public readonly struct PhoenixRisenEvent
+{
+    public readonly int HealthAfter;
+    public readonly int FireTiles;
+    public PhoenixRisenEvent(int healthAfter, int fireTiles)
+    {
+        HealthAfter = healthAfter;
+        FireTiles = fireTiles;
     }
 }
 

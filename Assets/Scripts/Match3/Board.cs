@@ -289,7 +289,7 @@ public class Board : MonoBehaviour
         if (madnessMeter == null) madnessMeter = FindAnyObjectByType<MadnessMeter>();
         Debug.Log($"[Board] Awake - grid {width}x{height}");
         grid = new GridModel(width, height);
-        symbolSpawner = new SymbolSpawner(grid, symbolPrefab, symbolPrefabs, symbolParent);
+        symbolSpawner = new SymbolSpawner(grid, symbolPrefab, symbolPrefabs, symbolParent) { RunStats = playerRunStats };
         scoreTracker = new ScoreTracker(playerRunStats);
         lockingSystem = new LockingSystem(grid)
         {
@@ -513,6 +513,7 @@ public class Board : MonoBehaviour
         BoardShapeData proceduralShape = null)
     {
         ClearBoard();
+        matchResolver?.CellModifiers.ClearAll(); // Hot Spot frames last one stage
         ApplyStageRules(stage);
         madnessSystem?.ResetNaturalSpawnCooldown();
 
@@ -524,6 +525,8 @@ public class Board : MonoBehaviour
 
         PopulateBoard(proceduralLockPlacements);
         hasLoadedSavedState = false;
+        // Static Charge: some tiles start every stage charged (Storm family - see StormSystem).
+        if (playerRunStats != null) matchResolver?.Storm.ChargeRandomTiles(playerRunStats.StaticChargeAtStageStart);
         SaveNow();
         StartCoroutine(ResolveAnyExistingMatches());
     }
@@ -881,8 +884,15 @@ public class Board : MonoBehaviour
 
     private void ApplyHealthPenalty(int amount = 1)
     {
-        if (playerHealth != null)
-            playerHealth.TakeDamage(amount);
+        if (playerHealth == null) return;
+        // Thick Skin (Vitality): the first few no-match swaps each stage are free. Not spent while
+        // a Grace Move already makes this swap free.
+        if (!playerHealth.IsDamageImmune && playerRunStats != null && playerRunStats.TryThickSkin())
+        {
+            VitalityFX.Popup("THICK SKIN", null, 4.5f);
+            return;
+        }
+        playerHealth.TakeDamage(amount);
     }
 
     public void SelectSymbol(Symbol symbol)
@@ -1046,5 +1056,15 @@ public class Board : MonoBehaviour
     private void OnDestroy()
     {
         if (Instance == this) Instance = null;
+    }
+
+    // --- Phoenix (Pyro powerup): rising from a lethal hit sets the board on fire.
+    private void OnEnable() => EventBus.Subscribe<PhoenixRisenEvent>(HandlePhoenixRisen);
+    private void OnDisable() => EventBus.Unsubscribe<PhoenixRisenEvent>(HandlePhoenixRisen);
+
+    private void HandlePhoenixRisen(PhoenixRisenEvent evt)
+    {
+        BurningTileFX.PlayBurnOutFlare(GridToWorldPosition(width / 2, height / 2), null, 3.2f);
+        burningSystem?.IgniteRandomTiles(evt.FireTiles);
     }
 }

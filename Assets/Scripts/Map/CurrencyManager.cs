@@ -119,8 +119,19 @@ public class CurrencyManager : MonoBehaviour
         Persist(delta, "new run");
     }
 
+    private PlayerRunStats runStats;
+
     private void HandleStageCompleted(StageCompletedEvent evt)
     {
+        // High Roller (Fortune powerup): interest on coins held going into the payout.
+        if (runStats == null) runStats = FindAnyObjectByType<PlayerRunStats>();
+        int interestCap = runStats != null ? runStats.HighRollerCap : 0;
+        if (interestCap > 0 && data != null)
+        {
+            int interest = Mathf.Min(interestCap, data.coins / PlayerRunStats.HighRollerCoinsPerInterest);
+            if (interest > 0) Add(interest, "interest");
+        }
+
         int payout = stageClearBase + stageClearPerStage * Mathf.Max(0, evt.StageIndex);
         var node = MapManager.Instance != null ? MapManager.Instance.CurrentNode : null;
         if (node != null && node.type == MapNodeType.Boss) payout += bossClearBonus;

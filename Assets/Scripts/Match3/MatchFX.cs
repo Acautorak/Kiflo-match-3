@@ -81,6 +81,8 @@ public partial class MatchFX : MonoBehaviour
         if (board == null) board = FindAnyObjectByType<Board>();
         if (cam == null) cam = Camera.main;
         ResolveSorting();
+        // Core Ignite/Combine visuals live in their own component; make sure one exists.
+        if (FindAnyObjectByType<IgniteCombineVisualizer>() == null) gameObject.AddComponent<IgniteCombineVisualizer>();
 
         glow = Make("FX Glow", glowMaterial, 0f, Curve(0.6f, 1f, 1f, 1.15f), true, false, sortingOrder);
         sparks = Make("FX Sparks", starMaterial, 0.6f, Curve(1f, 0.9f, 0.6f, 0f), true, true, sortingOrder + 1);

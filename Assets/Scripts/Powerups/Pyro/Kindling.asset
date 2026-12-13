@@ -1,0 +1,184 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7843c50a404db474a904c3972baeb8ab, type: 3}
+  m_Name: Kindling
+  m_EditorClassIdentifier: Assembly-CSharp::PowerupDefinition
+  title: "Kindling"
+  description: "Tiles that burn out pay coins and score."
+  icon: {fileID: 21300000, guid: dc4fcf3b2b392ef4cbe44ccaf3bd07d8, type: 3}
+  weight: 4
+  family: 2
+  requiresAnyOf:
+  - {fileID: 11400000, guid: e8a263fbdd351ef40bca5901aa9298d8, type: 2}
+  - {fileID: 11400000, guid: d4f6b8c0325e7a9c1d3f4b6c8d0e2a45, type: 2}
+  repeatable: 0
+  levels:
+  - randomSpecialChanceBonus: 0
+    igniteOnMatchChanceBonus: 0
+    combineOnMatchChanceBonus: 0
+    chainLightningChanceBonus: 0
+    chainLightningHitCountBonus: 0
+    tensionSpinChanceBonus: 0
+    magnetPulseChanceBonus: 0
+    magnetPulseHitCountBonus: 0
+    meteorShowerChanceBonus: 0
+    meteorShowerCountBonus: 0
+    vacuumChanceBonus: 0
+    vacuumCountBonus: 0
+    lockChanceReduction: 0
+    scoreMultiplierBonus: 0
+    bonusGraceMoves: 0
+    bonusMaxHealth: 0
+    healAmount: 0
+    bonusKebabTapDamage: 0
+    graceMoveChanceBonus: 0
+    staticChargePerProcBonus: 0
+    staticChargeAtStageStartBonus: 0
+    overloadForkChanceBonus: 0
+    overloadForkHitsBonus: 0
+    overloadForkDepthBonus: 0
+    lightningTargetsFrozenBonus: 0
+    lightningExtraIceDamageBonus: 0
+    lightningThawChargesBonus: 0
+    capacitorThresholdBonus: 0
+    wildfireChanceBonus: 0
+    wildfireSpreadBonus: 0
+    thawRangeBonus: 0
+    thawIgnitesBonus: 0
+    kindlingCoinsBonus: 1
+    kindlingScoreBonus: 20
+    phoenixChargesBonus: 0
+    phoenixReviveHealthBonus: 0
+    phoenixFireTilesBonus: 0
+    colorEffects: []
+    description: "+1 coin and +20 score for every tile that burns out."
+    cost: 20
+  - randomSpecialChanceBonus: 0
+    igniteOnMatchChanceBonus: 0
+    combineOnMatchChanceBonus: 0
+    chainLightningChanceBonus: 0
+    chainLightningHitCountBonus: 0
+    tensionSpinChanceBonus: 0
+    magnetPulseChanceBonus: 0
+    magnetPulseHitCountBonus: 0
+    meteorShowerChanceBonus: 0
+    meteorShowerCountBonus: 0
+    vacuumChanceBonus: 0
+    vacuumCountBonus: 0
+    lockChanceReduction: 0
+    scoreMultiplierBonus: 0
+    bonusGraceMoves: 0
+    bonusMaxHealth: 0
+    healAmount: 0
+    bonusKebabTapDamage: 0
+    graceMoveChanceBonus: 0
+    staticChargePerProcBonus: 0
+    staticChargeAtStageStartBonus: 0
+    overloadForkChanceBonus: 0
+    overloadForkHitsBonus: 0
+    overloadForkDepthBonus: 0
+    lightningTargetsFrozenBonus: 0
+    lightningExtraIceDamageBonus: 0
+    lightningThawChargesBonus: 0
+    capacitorThresholdBonus: 0
+    wildfireChanceBonus: 0
+    wildfireSpreadBonus: 0
+    thawRangeBonus: 0
+    thawIgnitesBonus: 0
+    kindlingCoinsBonus: 0
+    kindlingScoreBonus: 40
+    phoenixChargesBonus: 0
+    phoenixReviveHealthBonus: 0
+    phoenixFireTilesBonus: 0
+    colorEffects: []
+    description: "+60 score per burn-out."
+    cost: 28
+  - randomSpecialChanceBonus: 0
+    igniteOnMatchChanceBonus: 0
+    combineOnMatchChanceBonus: 0
+    chainLightningChanceBonus: 0
+    chainLightningHitCountBonus: 0
+    tensionSpinChanceBonus: 0
+    magnetPulseChanceBonus: 0
+    magnetPulseHitCountBonus: 0
+    meteorShowerChanceBonus: 0
+    meteorShowerCountBonus: 0
+    vacuumChanceBonus: 0
+    vacuumCountBonus: 0
+    lockChanceReduction: 0
+    scoreMultiplierBonus: 0
+    bonusGraceMoves: 0
+    bonusMaxHealth: 0
+    healAmount: 0
+    bonusKebabTapDamage: 0
+    graceMoveChanceBonus: 0
+    staticChargePerProcBonus: 0
+    staticChargeAtStageStartBonus: 0
+    overloadForkChanceBonus: 0
+    overloadForkHitsBonus: 0
+    overloadForkDepthBonus: 0
+    lightningTargetsFrozenBonus: 0
+    lightningExtraIceDamageBonus: 0
+    lightningThawChargesBonus: 0
+    capacitorThresholdBonus: 0
+    wildfireChanceBonus: 0
+    wildfireSpreadBonus: 0
+    thawRangeBonus: 0
+    thawIgnitesBonus: 0
+    kindlingCoinsBonus: 1
+    kindlingScoreBonus: 0
+    phoenixChargesBonus: 0
+    phoenixReviveHealthBonus: 0
+    phoenixFireTilesBonus: 0
+    colorEffects: []
+    description: "+2 coins per burn-out."
+    cost: 36
+  - randomSpecialChanceBonus: 0
+    igniteOnMatchChanceBonus: 0
+    combineOnMatchChanceBonus: 0
+    chainLightningChanceBonus: 0
+    chainLightningHitCountBonus: 0
+    tensionSpinChanceBonus: 0
+    magnetPulseChanceBonus: 0
+    magnetPulseHitCountBonus: 0
+    meteorShowerChanceBonus: 0
+    meteorShowerCountBonus: 0
+    vacuumChanceBonus: 0
+    vacuumCountBonus: 0
+    lockChanceReduction: 0
+    scoreMultiplierBonus: 0
+    bonusGraceMoves: 0
+    bonusMaxHealth: 0
+    healAmount: 0
+    bonusKebabTapDamage: 0
+    graceMoveChanceBonus: 0
+    staticChargePerProcBonus: 0
+    staticChargeAtStageStartBonus: 0
+    overloadForkChanceBonus: 0
+    overloadForkHitsBonus: 0
+    overloadForkDepthBonus: 0
+    lightningTargetsFrozenBonus: 0
+    lightningExtraIceDamageBonus: 0
+    lightningThawChargesBonus: 0
+    capacitorThresholdBonus: 0
+    wildfireChanceBonus: 0
+    wildfireSpreadBonus: 0
+    thawRangeBonus: 0
+    thawIgnitesBonus: 0
+    kindlingCoinsBonus: 0
+    kindlingScoreBonus: 60
+    phoenixChargesBonus: 0
+    phoenixReviveHealthBonus: 0
+    phoenixFireTilesBonus: 0
+    colorEffects: []
+    description: "+120 score per burn-out."
+    cost: 45

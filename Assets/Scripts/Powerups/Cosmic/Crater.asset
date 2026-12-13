@@ -1,0 +1,167 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7843c50a404db474a904c3972baeb8ab, type: 3}
+  m_Name: Crater
+  m_EditorClassIdentifier: Assembly-CSharp::PowerupDefinition
+  title: "Crater"
+  description: "Bigger meteor impacts that leave fire behind."
+  icon: {fileID: 21300000, guid: 3deff48e321a3114699af5bdd07c9304, type: 3}
+  weight: 5
+  family: 3
+  requiresAnyOf:
+  - {fileID: 11400000, guid: ab10ec734c4b65142bc915023f7e8ee2, type: 2}
+  repeatable: 0
+  levels:
+  - randomSpecialChanceBonus: 0
+    igniteOnMatchChanceBonus: 0
+    combineOnMatchChanceBonus: 0
+    chainLightningChanceBonus: 0
+    chainLightningHitCountBonus: 0
+    tensionSpinChanceBonus: 0
+    magnetPulseChanceBonus: 0
+    magnetPulseHitCountBonus: 0
+    meteorShowerChanceBonus: 0
+    meteorShowerCountBonus: 0
+    vacuumChanceBonus: 0
+    vacuumCountBonus: 0
+    lockChanceReduction: 0
+    scoreMultiplierBonus: 0
+    bonusGraceMoves: 0
+    bonusMaxHealth: 0
+    healAmount: 0
+    bonusKebabTapDamage: 0
+    graceMoveChanceBonus: 0
+    staticChargePerProcBonus: 0
+    staticChargeAtStageStartBonus: 0
+    overloadForkChanceBonus: 0
+    overloadForkHitsBonus: 0
+    overloadForkDepthBonus: 0
+    lightningTargetsFrozenBonus: 0
+    lightningExtraIceDamageBonus: 0
+    lightningThawChargesBonus: 0
+    capacitorThresholdBonus: 0
+    wildfireChanceBonus: 0
+    wildfireSpreadBonus: 0
+    thawRangeBonus: 0
+    thawIgnitesBonus: 0
+    kindlingCoinsBonus: 0
+    kindlingScoreBonus: 0
+    phoenixChargesBonus: 0
+    phoenixReviveHealthBonus: 0
+    phoenixFireTilesBonus: 0
+    craterSizeBonus: 1
+    craterIgniteBonus: 0
+    mothershipTargetsSpecialsBonus: 0
+    mothershipDropsSpecialBonus: 0
+    fusionCoreBonus: 0
+    fusionTripleChanceBonus: 0
+    fusionColorClearBonus: 0
+    eventHorizonFillBonus: 0
+    colorEffects: []
+    description: "Meteors smash 3x3 squares instead of 2x2."
+    cost: 20
+  - randomSpecialChanceBonus: 0
+    igniteOnMatchChanceBonus: 0
+    combineOnMatchChanceBonus: 0
+    chainLightningChanceBonus: 0
+    chainLightningHitCountBonus: 0
+    tensionSpinChanceBonus: 0
+    magnetPulseChanceBonus: 0
+    magnetPulseHitCountBonus: 0
+    meteorShowerChanceBonus: 0
+    meteorShowerCountBonus: 0
+    vacuumChanceBonus: 0
+    vacuumCountBonus: 0
+    lockChanceReduction: 0
+    scoreMultiplierBonus: 0
+    bonusGraceMoves: 0
+    bonusMaxHealth: 0
+    healAmount: 0
+    bonusKebabTapDamage: 0
+    graceMoveChanceBonus: 0
+    staticChargePerProcBonus: 0
+    staticChargeAtStageStartBonus: 0
+    overloadForkChanceBonus: 0
+    overloadForkHitsBonus: 0
+    overloadForkDepthBonus: 0
+    lightningTargetsFrozenBonus: 0
+    lightningExtraIceDamageBonus: 0
+    lightningThawChargesBonus: 0
+    capacitorThresholdBonus: 0
+    wildfireChanceBonus: 0
+    wildfireSpreadBonus: 0
+    thawRangeBonus: 0
+    thawIgnitesBonus: 0
+    kindlingCoinsBonus: 0
+    kindlingScoreBonus: 0
+    phoenixChargesBonus: 0
+    phoenixReviveHealthBonus: 0
+    phoenixFireTilesBonus: 0
+    craterSizeBonus: 0
+    craterIgniteBonus: 2
+    mothershipTargetsSpecialsBonus: 0
+    mothershipDropsSpecialBonus: 0
+    fusionCoreBonus: 0
+    fusionTripleChanceBonus: 0
+    fusionColorClearBonus: 0
+    eventHorizonFillBonus: 0
+    colorEffects: []
+    description: "Impacts set 2 tiles around the crater on fire."
+    cost: 28
+  - randomSpecialChanceBonus: 0
+    igniteOnMatchChanceBonus: 0
+    combineOnMatchChanceBonus: 0
+    chainLightningChanceBonus: 0
+    chainLightningHitCountBonus: 0
+    tensionSpinChanceBonus: 0
+    magnetPulseChanceBonus: 0
+    magnetPulseHitCountBonus: 0
+    meteorShowerChanceBonus: 0
+    meteorShowerCountBonus: 0
+    vacuumChanceBonus: 0
+    vacuumCountBonus: 0
+    lockChanceReduction: 0
+    scoreMultiplierBonus: 0
+    bonusGraceMoves: 0
+    bonusMaxHealth: 0
+    healAmount: 0
+    bonusKebabTapDamage: 0
+    graceMoveChanceBonus: 0
+    staticChargePerProcBonus: 0
+    staticChargeAtStageStartBonus: 0
+    overloadForkChanceBonus: 0
+    overloadForkHitsBonus: 0
+    overloadForkDepthBonus: 0
+    lightningTargetsFrozenBonus: 0
+    lightningExtraIceDamageBonus: 0
+    lightningThawChargesBonus: 0
+    capacitorThresholdBonus: 0
+    wildfireChanceBonus: 0
+    wildfireSpreadBonus: 0
+    thawRangeBonus: 0
+    thawIgnitesBonus: 0
+    kindlingCoinsBonus: 0
+    kindlingScoreBonus: 0
+    phoenixChargesBonus: 0
+    phoenixReviveHealthBonus: 0
+    phoenixFireTilesBonus: 0
+    craterSizeBonus: 0
+    craterIgniteBonus: 2
+    mothershipTargetsSpecialsBonus: 0
+    mothershipDropsSpecialBonus: 0
+    fusionCoreBonus: 0
+    fusionTripleChanceBonus: 0
+    fusionColorClearBonus: 0
+    eventHorizonFillBonus: 0
+    colorEffects: []
+    description: "Impacts set 4 tiles on fire."
+    cost: 36

@@ -32,7 +32,7 @@ public class CookieFortunePanel : MonoBehaviour
     /// <summary>Shows the panel populated with the given fortune line and (optionally) the
     /// granted powerup's presentation fields. Pass a null powerup to hide that section entirely -
     /// keeps this panel reusable even if Cookie Smash is ever configured to grant nothing.</summary>
-    public void Show(string fortune, PowerupDefinition grantedPowerup, System.Action onDismissed)
+    public void Show(string fortune, PowerupDefinition grantedPowerup, System.Action onDismissed, int grantedLevel = 0)
     {
         _onDismissed = onDismissed;
 
@@ -42,8 +42,16 @@ public class CookieFortunePanel : MonoBehaviour
         if (powerupSection != null) powerupSection.SetActive(hasPowerup);
         if (hasPowerup)
         {
-            if (powerupTitleText != null) powerupTitleText.text = grantedPowerup.title;
-            if (powerupDescriptionText != null) powerupDescriptionText.text = grantedPowerup.description;
+            // Family color on the title, family tag in front of the description, glow behind the icon.
+            var family = grantedPowerup.family;
+            string badge = grantedLevel > 0 ? grantedPowerup.LevelLabel(grantedLevel) : "";
+            string title = PowerupFamilyStyle.Colorize(grantedPowerup.title, family);
+            if (powerupTitleText != null)
+                powerupTitleText.text = string.IsNullOrEmpty(badge) ? title : $"{title} <size=70%>{badge}</size>";
+            string desc = grantedLevel > 0 ? grantedPowerup.DescriptionForLevel(grantedLevel) : grantedPowerup.description;
+            if (family != PowerupFamily.None) desc = $"<b>{PowerupFamilyStyle.Tag(family)}</b>  {desc}";
+            if (powerupDescriptionText != null) powerupDescriptionText.text = desc;
+            SetIconGlow(PowerupFamilyStyle.ColorOf(family));
             if (powerupIcon != null)
             {
                 powerupIcon.sprite = grantedPowerup.icon;
@@ -52,6 +60,35 @@ public class CookieFortunePanel : MonoBehaviour
         }
 
         if (root != null) UIAnim.SetActive(root, true);
+    }
+
+    private Image iconGlow;
+
+    /// <summary>Family-colored neon frame behind the powerup icon (built once, recolored per show).</summary>
+    private void SetIconGlow(Color color)
+    {
+        if (powerupIcon == null) return;
+        if (iconGlow == null)
+        {
+            var iconRt = powerupIcon.rectTransform;
+            var go = new GameObject("FamilyGlow", typeof(RectTransform)) { layer = powerupIcon.gameObject.layer };
+            var rt = (RectTransform)go.transform;
+            rt.SetParent(iconRt.parent, false);
+            rt.SetSiblingIndex(iconRt.GetSiblingIndex()); // just behind the icon
+            rt.anchorMin = iconRt.anchorMin;
+            rt.anchorMax = iconRt.anchorMax;
+            rt.pivot = iconRt.pivot;
+            rt.anchoredPosition = iconRt.anchoredPosition;
+            rt.sizeDelta = iconRt.sizeDelta + new Vector2(28f, 28f);
+            iconGlow = go.AddComponent<Image>();
+            iconGlow.sprite = PowerupFamilyStyle.RoundedRing;
+            iconGlow.type = Image.Type.Sliced;
+            iconGlow.raycastTarget = false;
+            go.AddComponent<NeonPulse>();
+        }
+        iconGlow.color = color;
+        var pulse = iconGlow.GetComponent<NeonPulse>();
+        if (pulse != null) pulse.SetColor(color);
     }
 
     private void HandleDismissClicked()
